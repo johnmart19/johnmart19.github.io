@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="description" content="Projects by Ivan Martynov, including Poco F3 device integration, repoindex, RuinedFooocus-Next, and Jarvis.">
+  <title>Ivan Martynov · johnmart19</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151922'/%3E%3Cpath d='m22 21-11 11 11 11m20-22 11 11-11 11m-5-26L27 47' fill='none' stroke='%23ff858b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --panel: #151922;
+      --ink: #f2f4f8;
+      --muted: #b2bdcd;
+      --rule: #303746;
+      --coral: #ff858b;
+      --accent: #ff6b73;
+      --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 400 16px/1.55 var(--sans);
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    a:focus-visible {
+      outline: 2px solid var(--coral);
+      outline-offset: 4px;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    .shell { width: min(100% - 56px, 1120px); margin-inline: auto; }
+
+    .skip {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 2;
+      padding: 8px 12px;
+      background: var(--accent);
+      color: var(--bg);
+      transform: translateY(-150%);
+    }
+
+    .skip:focus { transform: none; }
+
+    .top, .site-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+
+    .top { min-height: 76px; }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font: 700 13px/1.3 var(--mono);
+    }
+
+    .brand svg { width: 23px; height: 23px; color: var(--coral); }
+
+    .top nav, .site-footer nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      font-size: 14px;
+    }
+
+    .top nav a, .site-footer a, .section-head a { color: var(--muted); }
+    .top nav a:hover, .site-footer a:hover, .section-head a:hover { color: var(--coral); }
+
+    .hero {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      align-items: center;
+      min-height: 330px;
+      padding: clamp(26px, 5vw, 60px);
+      overflow: hidden;
+      border: 1px solid var(--rule);
+      border-radius: 20px;
+      background: linear-gradient(120deg, #191e28, var(--panel) 60%, #10131b);
+    }
+
+    .hero-graphic {
+      position: absolute;
+      inset: 0 0 0 auto;
+      z-index: -1;
+      width: 53%;
+      height: 100%;
+      color: var(--coral);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font: 500 12px/1.35 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: '';
+      flex: 0 0 22px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .hero h1 {
+      margin: 13px 0 6px;
+      font-size: clamp(44px, 8vw, 88px);
+      line-height: 0.99;
+      letter-spacing: -0.065em;
+    }
+
+    .tagline {
+      color: var(--coral);
+      font-size: clamp(19px, 3.1vw, 30px);
+      font-weight: 550;
+      letter-spacing: -0.035em;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid var(--rule);
+      border-radius: 7px;
+      background: #10141b;
+      font-size: 14px;
+      font-weight: 650;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .button:hover { border-color: var(--coral); }
+    .button-primary { border-color: var(--accent); background: var(--accent); color: #141720; }
+    .button-primary:hover { background: var(--coral); }
+
+    #projects { margin-top: 37px; scroll-margin-top: 16px; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 5px 14px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 { font-size: 24px; letter-spacing: -0.035em; }
+    .section-head a { font: 500 12px/1.5 var(--mono); }
+
+    .project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 22px;
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      background: var(--panel);
+    }
+
+    .card-featured {
+      position: relative;
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 2.5fr) minmax(180px, 1fr);
+      gap: 24px 38px;
+      padding: clamp(22px, 3.3vw, 38px);
+      border-color: #73434d;
+      background: linear-gradient(115deg, #201c26, #171923 60%);
+    }
+
+    .project-category {
+      margin-bottom: 9px;
+      color: var(--coral);
+      font: 500 11px/1.5 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.065em;
+    }
+
+    .card h3 { font-size: 22px; line-height: 1.2; letter-spacing: -0.036em; overflow-wrap: anywhere; }
+    .card-featured h3 { font-size: clamp(27px, 5vw, 48px); line-height: 1.08; }
+
+    .description { margin-top: 10px; color: var(--muted); font-size: 14px; }
+    .description a { text-decoration: underline; text-underline-offset: 3px; }
+    .description a:hover { color: var(--coral); }
+    .card-featured .description { max-width: 60ch; font-size: 15px; }
+
+    .source-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; }
+    .source-links a { color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+    .source-links a:hover { color: var(--coral); }
+
+    .project-link {
+      align-self: start;
+      margin-top: auto;
+      padding-top: 17px;
+      color: var(--coral);
+      font: 650 13px/1.4 var(--mono);
+    }
+
+    .project-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .featured-main .project-link { display: inline-block; padding-top: 14px; }
+
+    .device-meta {
+      align-self: center;
+      display: grid;
+      gap: 12px;
+      margin: 0;
+      padding-left: 22px;
+      border-left: 1px solid var(--rule);
+      font-family: var(--mono);
+    }
+
+    .device-meta dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.075em; }
+    .device-meta dd { margin: 1px 0 0; font-size: 13px; }
+
+    .site-footer {
+      flex-wrap: wrap;
+      padding: 24px 0 32px;
+      margin-top: 35px;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 850px) {
+      .project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .card:last-child { grid-column: 1 / -1; }
+      .hero-graphic { width: 52%; }
+    }
+
+    @media (max-width: 610px) {
+      .shell { width: calc(100% - 32px); }
+      .top { min-height: 60px; gap: 10px; }
+      .top nav, .site-footer nav { gap: 8px 14px; }
+      .hero { min-height: 260px; border-radius: 14px; }
+      .hero-graphic { width: 68%; opacity: 0.32; }
+      .card-featured, .project-grid { grid-template-columns: 1fr; }
+      .card-featured { gap: 19px; }
+      .device-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 13px 0 0; border: 0; border-top: 1px solid var(--rule); }
+      .device-meta dd { overflow-wrap: anywhere; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .button { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+
+  <header class="top shell">
+    <a class="brand" href="#content">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m8 7-5 5 5 5m8-10 5 5-5 5M14.5 5 9.5 19"/>
+      </svg>
+      Ivan Martynov
+    </a>
+    <nav aria-label="Main">
+      <a href="#projects">Projects</a>
+      <a href="https://github.com/johnmart19">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="shell" id="content">
+    <section class="hero" aria-labelledby="handle">
+      <svg class="hero-graphic" viewBox="0 0 470 330" fill="none" stroke="currentColor" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <path d="M74-50 487 357M130-55 524 335M202-56 584 314M24 307H455" stroke-opacity=".14"/>
+        <circle cx="295" cy="162" r="119" stroke-opacity=".18"/>
+        <circle cx="295" cy="162" r="91" stroke-opacity=".34"/>
+        <circle cx="295" cy="162" r="130" stroke-opacity=".13" stroke-dasharray="2 7"/>
+        <path d="m255 134-28 28 28 28m80-56 28 28-28 28m-26-70-28 84" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M295 35v12m0 230v12M168 162h12m230 0h12" stroke-opacity=".44"/>
+        <circle cx="381" cy="119" r="3" fill="currentColor" stroke="none" opacity=".68"/>
+      </svg>
+      <div>
+        <p class="eyebrow">Ivan Martynov · Kyiv, Ukraine</p>
+        <h1 id="handle">johnmart19</h1>
+        <p class="tagline">Android. From source to silicon.</p>
+        <div class="actions">
+          <a class="button button-primary" href="#projects">Explore projects <span aria-hidden="true">↓</span></a>
+          <a class="button" href="https://github.com/johnmart19">GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="projects" aria-labelledby="projects-title">
+      <div class="section-head">
+        <h2 id="projects-title">Selected projects</h2>
+        <a href="https://github.com/johnmart19?tab=repositories">All repositories <span aria-hidden="true">↗</span></a>
+      </div>
+
+      <div class="project-grid">
+        <article class="card card-featured">
+          <div class="featured-main">
+            <p class="project-category">Poco F3 device integration</p>
+            <h3>PocoF3Releases</h3>
+            <p class="description">Device-specific changes for the Poco F3, including its device tree, the Redline kernel, camera and audio integration, and vendor components. The work targets Android 17 using upstream <a href="https://github.com/Evolution-X">Evolution X</a>.</p>
+            <a class="project-link" href="https://github.com/PocoF3Releases">Explore PocoF3Releases <span aria-hidden="true">↗</span></a>
+            <nav class="source-links" aria-label="Poco F3 sources">
+              <a href="https://github.com/PocoF3Releases/Agents.md">Build guides</a>
+              <a href="https://github.com/PocoF3Releases/device_xiaomi_alioth">Device tree</a>
+              <a href="https://github.com/PocoF3Releases/kernel_xiaomi_sm8250">Redline kernel</a>
+              <a href="https://github.com/PocoF3Releases/device_xiaomi_camera">MiuiCamera</a>
+            </nav>
+          </div>
+          <dl class="device-meta">
+            <div><dt>Device</dt><dd>Poco F3 / alioth</dd></div>
+            <div><dt>Platform</dt><dd>Android 17</dd></div>
+            <div><dt>Kernel</dt><dd>Linux 4.19 CIP</dd></div>
+          </dl>
+        </article>
+
+        <article class="card">
+          <p class="project-category">Source navigation</p>
+          <h3>repoindex</h3>
+          <p class="description">SQLite-backed search for large C/C++ workspaces. Find files, declarations, implementations, and include relationships without rescanning the source tree on every query.</p>
+          <a class="project-link" href="https://github.com/johnmart19/repoindex" aria-label="View repoindex on GitHub">View repository <span aria-hidden="true">↗</span></a>
+        </article>
+
+        <article class="card">
+          <p class="project-category">Local image and chat tools</p>
+          <h3>RuinedFooocus-Next</h3>
+          <p class="description">Generate and edit images locally with ComfyUI, chat with vision-capable models through llama.cpp, or connect other tools through an OpenAI-compatible API.</p>
+          <a class="project-link" href="https://github.com/johnmart19/RuinedFooocus-Next" aria-label="View RuinedFooocus-Next on GitHub">View repository <span aria-hidden="true">↗</span></a>
+        </article>
+
+        <article class="card">
+          <p class="project-category">Windows automation</p>
+          <h3>Jarvis</h3>
+          <p class="description">A PC automation project that grew into a Windows desktop assistant with chat, voice, a file workspace, and terminals. Commands and file changes go through approval prompts.</p>
+          <a class="project-link" href="https://github.com/Personal-Stuffs-johnmart19/jarvis" aria-label="View Jarvis on GitHub">View repository <span aria-hidden="true">↗</span></a>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer shell">
+    <span>Ivan Martynov · @johnmart19</span>
+    <nav aria-label="Social">
+      <a href="https://github.com/johnmart19">GitHub</a>
+      <a href="https://t.me/johnmart19">Telegram</a>
+    </nav>
+  </footer>
+</body>
+</html>
