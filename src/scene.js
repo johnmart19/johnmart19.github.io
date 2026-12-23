@@ -332,7 +332,7 @@ export async function start(stage, chapters, base) {
   };
   const drag = { x: 0, y: 0, vx: 0, on: false, px: 0 }, mouse = { x: 0, y: 0, sx: 0, sy: 0 };
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX / innerWidth - .5; mouse.y = e.clientY / innerHeight - .5; } if (drag.on) { drag.vx = (e.clientX - drag.px) * .008; drag.x += drag.vx; drag.px = e.clientX; } });
-  const handle = stage.parentElement;
+  const handle = stage.closest('.journey') ?? stage.parentElement;
   handle.addEventListener('pointerdown', e => { if (e.target.closest('a, button, p, h1, h2, input, .panel')) return; drag.on = true; drag.px = e.clientX; handle.classList.add('dragging'); });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { drag.on = false; handle.classList.remove('dragging'); });
 
