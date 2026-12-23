@@ -929,6 +929,7 @@
       </article>
       <article id="small" hidden></article>
     </div>
+    <script>{ const a = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (a && a.matches(".about > article:not(#small)")) { a.classList.add("first"); document.getElementById("welcome").hidden = true; } }</script>
   </main>
 
   <footer class="shell foot">
