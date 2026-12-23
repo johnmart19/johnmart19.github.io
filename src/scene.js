@@ -224,7 +224,7 @@ function buildPhone(env, art) {
   parts.wide = lens('wide',.699,.26);
   // microphone behind a round mesh
   // The inner face: black print with clear openings, sized from a photo. Only worth drawing when the glass is shown alone.
-  const inner = cam.userData.inner = new Group(); inner.visible = false; cam.add(inner);
+  const inner = cam.inner = new Group(); inner.visible = false; cam.add(inner);
   { const clear = physical({ color: 0x35505f, roughness: .08, clearcoat: 1, envMapIntensity: 1.1 }), rim = standard({ color: 0x15171b, roughness: .5, metalness: .4 });
     const pane = (shape, edge, x, y) => { const a = add(inner, new ShapeGeometry(edge, 40), rim, x, y, -.0265), b = add(inner, new ShapeGeometry(shape, 40), clear, x, y, -.028); a.rotation.y = b.rotation.y = Math.PI; };
     for (const [name, d] of [['main', .95], ['macro', .58], ['wide', .84], ['mic', .2]]) pane(rounded(d, d, d / 2), rounded(d + .1, d + .1, d / 2 + .05), ...axis(name));

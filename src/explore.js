@@ -83,7 +83,7 @@ export async function start(root, base) {
   const DARK = new Set(['maincable', 'displaycable', 'volumecable', 'coax', 'speaker', 'graphite']);   // black on black needs more light
   function draw() {
     const { view, id, ref } = state, entry = id && data.entries[id], refs = ref ? [ref] : entry?.refs ?? [];
-    clear(); phone.visible = true; parts.cam.userData.inner.visible = view === 'alone' && id === 'cameraglass'; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
+    clear(); phone.visible = true; parts.cam.inner.visible = view === 'alone' && id === 'cameraglass'; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
     if (view === 'phone') { spread(state.open); show(p => p !== 'volumeFlat'); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
     else if (view === 'board') {
       spread(1); show(p => p === 'board');
