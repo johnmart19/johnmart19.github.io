@@ -700,6 +700,13 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     // stiffener plate over the plug, with its four small lugs
     const plate = [[-.25, .13], [-.21, .13], [-.19, .155], [.19, .155], [.21, .13], [.25, .13], [.25, .08], [.235, .06], [.235, -.06], [.25, -.08], [.25, -.13], [.21, -.13], [.19, -.155], [-.19, -.155], [-.21, -.13], [-.25, -.13], [-.25, -.08], [-.235, -.06], [-.235, .06], [-.25, .08]].map(([x, y]) => [px + x, py + y]);
     add(g, solid(plate, at, .04, .008), standard({ color: 0xa79f8e, roughness: .56, metalness: .75, bumpMap: grain, bumpScale: .25, studio: .5 }), 0, 0, .17);
+    // Under it the flex and the plug, from user3/26: two rows of five gold contacts around a slot, with their solder tails outside.
+    add(g, solid(plate, at, .012, .003), amber, 0, 0, .158);
+    const part = (x, y, w, h, z, d, m) => add(g, solid(box(px + x - w / 2, py + y - h / 2, px + x + w / 2, py + y + h / 2), at, d, .002), m, 0, 0, z);
+    for (const y of [-.062, .062]) part(0, y, .3, .036, .118, .04, black);
+    for (const x of [-.155, .155]) part(x, 0, .05, .175, .112, .046, black);
+    part(0, 0, .3, .1, .143, .015, standard({ color: 0x08090b, roughness: .7 }));
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const x = (i - 2) * .05; part(x, s * .062, .021, .042, .1145, .03, gold); part(x, s * .102, .017, .034, .15, .008, tin); }
     // the tail, seen from the side: level at the plug, then down past the board's edge
     const x0 = px + .02, x1 = px + .17, side = [[py - .13, .185], [py - .2, .188], [py - .25, .175], [py - .29, .14], [py - .31, .09], [py - .33, .055], [py - .37, .045]];
     const tail = new PlaneGeometry(1, 1, 1, side.length - 1), p = tail.attributes.position;
