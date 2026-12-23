@@ -2,7 +2,7 @@
 import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, Spherical, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
-import { buildPhone, studio } from './scene.js';
+import { again, buildPhone, studio } from './scene.js';
 import { home, layout } from './tune.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -18,13 +18,13 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 export async function start(root, base) {
   const $ = q => root.querySelector(q), stage = $('.bench'), canvas = $('canvas'), about = $('.about'), small = $('#small'), tip = $('.tip');
-  const data = await (await fetch(new URL('inside/parts.json', base))).json();
+  const data = await again({ loadAsync: async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); } })(new URL('inside/parts.json', base));
 
   keepApart();
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), env = studio(renderer), loader = new TextureLoader(), art = {};
-  await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await loader.loadAsync(new URL(`img/${n}.webp`, base).href); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
+  await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await again(loader)(new URL(`img/${n}.webp`, base).href); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
   const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, volumeFlat } = buildPhone(env, art);
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;

@@ -10,6 +10,8 @@ import { optics, paintGlass, buildInside, buildKeys, buildLiner, buildPanel, bui
 import { home, layout, tune, tuned } from './tune.js';
 
 // One unit is 10 mm. The POCO F3 is 76.4 x 163.7 x 7.8 mm.
+// One failed download on a weak connection should not cost the whole 3D view.
+export const again = loader => async url => { for (let i = 0; ; i++) try { return await loader.loadAsync(url); } catch (error) { if (i === 2) throw error; await new Promise(r => setTimeout(r, 500 * (i + 1))); } };
 const W = 7.64, H = 16.37;
 const CORAL = 0xff6b73;
 const clamp = MathUtils.clamp, lerp = MathUtils.lerp, smooth = MathUtils.smoothstep;
@@ -289,7 +291,7 @@ export async function start(stage, chapters, base) {
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new Scene(), camera = new PerspectiveCamera(28, 1, 1, 140), env = studio(renderer);
   const loader = new TextureLoader(), art = {};
-  await Promise.all(['battery', 'back'].map(async n => { const t = art[n] = await loader.loadAsync(`${base}img/part-${n}.webp`); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
+  await Promise.all(['battery', 'back'].map(async n => { const t = art[n] = await again(loader)(`${base}img/part-${n}.webp`); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
   const { phone, parts, display, points, poseSpeaker } = buildPhone(env, art);
   const pivot = new Group(); pivot.add(phone); scene.add(pivot);
   const twin = mode === 'main' ? new Group().add(phone.clone(true)) : null;
@@ -311,7 +313,7 @@ export async function start(stage, chapters, base) {
   glow.position.z = -14; scene.add(glow, dust, bars, warmth);
 
   const screens = {};
-  for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = await loader.loadAsync(`${base}img/screen-${n}.webp`); screens[n].colorSpace = SRGBColorSpace; screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+  for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = await again(loader)(`${base}img/screen-${n}.webp`); screens[n].colorSpace = SRGBColorSpace; screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
 
   const labels = [...stage.querySelectorAll('[data-point]')];
   let width = 0, height = 0, narrow = false, ratio = 1;
