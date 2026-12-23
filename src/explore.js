@@ -210,9 +210,9 @@ export async function start(root, base) {
     camera.updateProjectionMatrix(); wake(); };
   const v = new Vector3();
   const tick = now => {
-    const dt = Math.min(50, now - before); before = now;
+    const real = Math.min(250, now - before); before = now;   // keeps its pace on devices that draw slowly
     if (flight) {
-      const f = flight; f.t = Math.min(1, f.t + dt / f.ms); const k = f.t < .5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;
+      const f = flight; f.t = Math.min(1, f.t + real / f.ms); const k = f.t < .5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;
       controls.target.lerpVectors(f.target0, f.target, k); v.copy(f.a).applyAxisAngle(f.axis, f.turn * k); if (f.t === 1) v.copy(f.b);
       camera.position.copy(controls.target).addScaledVector(v, f.r0 * (f.r1 / f.r0) ** k); camera.lookAt(controls.target); if (f.t === 1) { flight = null; controls.enabled = true; } dirty = 3;
     }
