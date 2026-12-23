@@ -316,7 +316,7 @@ export async function start(stage, chapters, base) {
   const labels = [...stage.querySelectorAll('[data-point]')];
   let width = 0, height = 0, narrow = false, ratio = 1;
   const resize = () => {
-    width = stage.clientWidth; height = stage.clientHeight; narrow = width < 860;
+    width = stage.clientWidth; height = stage.clientHeight; narrow = width < 860 && height > width * .8;
     // On portrait screens leave the rolled-over loudspeaker clear of the battery label.
     points.battery[2] = narrow ? -1.65 : -4.7;
     for (const l of labels) if (l.dataset.point === 'motor') l.classList.toggle('low', narrow);

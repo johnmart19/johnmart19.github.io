@@ -194,6 +194,15 @@ main > .group { margin-top: 60px; }
 }
 html { overflow-x: hidden; }
 .lost { min-height: 58vh; padding-block: 12vh; }
+@media (max-height: 520px) and (orientation: landscape) {
+  /* a phone held sideways: text on one side, the model on the other */
+  .has3d .chapter { min-height: 170vh; min-height: 170svh; align-items: center; padding-block: 20px; }
+  .has3d .chapter.hero { min-height: 100vh; min-height: 100svh; padding-block: 64px 16px; }
+  .has3d .chapter .panel, .has3d .chapter.hero .panel { width: 47%; max-width: 400px; padding: 0; background: none; border: 0; }
+  .has3d .hero h1 { font-size: 34px; } .has3d .chapter h2 { font-size: 28px; } .has3d .chapter p { font-size: 15px; line-height: 1.5; margin-top: 10px; }
+  .has3d .intro3d { min-height: 340px; align-items: center; } .has3d .intro3d .panel { max-width: 46%; }
+  .hero .button { padding: 9px 12px; font-size: 14px; } .has3d .hero .actions { margin-top: 14px; }
+}
 @media (max-width: 440px) { .top { flex-wrap: wrap; gap: 4px 12px; padding-block: 14px 8px; } .top::before { content: ''; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw) -14px; background: linear-gradient(var(--bg) 62%, transparent); pointer-events: none; } .top nav { width: 100%; justify-content: space-between; gap: 4px 8px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .stage canvas { transition: none; } }
 
