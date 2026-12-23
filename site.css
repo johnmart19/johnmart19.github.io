@@ -39,7 +39,7 @@ nav a[aria-current] { color: var(--ink); box-shadow: 0 2px var(--accent); }
 .stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .9s ease-out; }
 .ready .stage canvas { opacity: 1; }
 html:not(.has3d) .stage { display: none; }
-@media (max-width:1240px){.tag .far{display:none}}
+@media (max-width:1400px){.tag .far{display:none}}
 .tag { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; }
 .tag::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px #ffffff2e; }
 .tag::after { content: ''; position: absolute; left: 0; top: 0; width: 84px; height: 1px; background: linear-gradient(90deg, transparent 10px, #ffffffb0 12px); transform: rotate(-30deg); transform-origin: 0 0; }
