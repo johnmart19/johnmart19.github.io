@@ -1072,9 +1072,13 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
   const end = (points, h, m, z, bevel = .003) => add(hinge, solid(points, T, h, bevel), m, 0, 0, z);
   end([[945, 616], [1016, 616], [1016, 712], [990, 712], [990, 732], [945, 732]], .014, dark, 0); end([[1014, 612], [1052, 604], [1052, 744], [1014, 712]], .012, standard({ color: 0xcf8a2b, roughness: .45, metalness: .25 }), 0);
   for (let i = 0; i < 6; i++) end([[1018, 624 + i * 15], [1050, 616 + i * 20], [1050, 619 + i * 20], [1018, 627 + i * 15]], .002, copper, .0125, 0);
-  for (const y of [650, 688]) for (const x of [978, 1000]) end(rect(x, y - 9, x + 9, y + 9), .002, pale, .0145, 0);
+  // contact numbers, as printed on the flex
+  const count = canvasTexture(128, 192, c => { c.fillStyle = '#141519'; c.fillRect(0, 0, 128, 192); c.fillStyle = '#e6e8ea'; c.font = '600 34px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.translate(64, 96); c.rotate(Math.PI / 2); c.fillText('40', -56, -8); c.fillText('2', 56, -8); c.fillText('39', -56, 34); c.fillText('1', 56, 34); });
+  { const [x0, y0] = T(958, 726), [x1, y1] = T(1006, 632); add(hinge, new PlaneGeometry(x1 - x0, y1 - y0), standard({ map: count, roughness: .5 }), (x0 + x1) / 2, (y0 + y1) / 2, .0148); }
   end(rect(1046, 598, 1088, 750), .02, pale, .012); end(rect(1053, 606, 1081, 742), .05, dark, .03, .005); end(rect(1062, 616, 1072, 732), .006, foil, .08, .001);
   for (let i = 0; i < 20; i++) for (const x of [1057, 1076]) end(rect(x - 3.4, 615 + i * 6.05, x + 3.4, 618.4 + i * 6.05), .006, goldPin, .081, 0);
+  // one mesh per material: every separate mesh is a drawing step, and phones feel them
+  batchHardware(hinge, [dark, copper, pale, foil, goldPin]); batchHardware(back, [dark, copper, foil, plate], hinge);
   return hinge;
 }
 
