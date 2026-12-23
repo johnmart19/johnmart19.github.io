@@ -3,7 +3,7 @@ import { tune } from './tune.js';
 // The inside of the POCO F3, drawn from measurements of teardown photos.
 // Positions are given in pixels of three straight-on photos and converted to units of 10 mm.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, PlaneGeometry, TubeGeometry, Vector3, BoxGeometry, DoubleSide, BackSide, FrontSide, LatheGeometry, MeshStandardMaterial, Vector2, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, RepeatWrapping, Shape, TorusGeometry } from 'three';
+import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, PlaneGeometry, TubeGeometry, Vector3, BoxGeometry, DoubleSide, NoBlending, BackSide, FrontSide, LatheGeometry, MeshStandardMaterial, Vector2, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, RepeatWrapping, Shape, TorusGeometry } from 'three';
 
 const board = (x, y) => [(x - 481) / 108.9, 8.185 - (y - 186) / 108.9];   // motherboard, upper half
 const lower = (x, y) => [(x - 491) / 109.7, -8.185 + (778 - y) / 109.7];  // charging board, lower end
@@ -1085,7 +1085,13 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
 
 // MobileSentrix 107182200684, view 4 at half scale, cropped to 620 x 1250.
 // Work looking into the cover. Its local X is reversed relative to the board.
+// Clear glass: it writes an almost empty pixel, so the page behind the 3D view shows through, with a faint reflection.
+export const clearGlass = canvasTexture => {
+  const map = canvasTexture(128, 128, c => { c.clearRect(0, 0, 128, 128); c.fillStyle = 'rgba(190,205,225,.07)'; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(225,235,250,.2)'; c.beginPath(); c.moveTo(22, 128); c.lineTo(74, 0); c.lineTo(96, 0); c.lineTo(44, 128); c.fill(); });
+  return new MeshBasicMaterial({ map, transparent: true, blending: NoBlending, premultipliedAlpha: true, toneMapped: false });
+};
 export function buildLiner(back, { canvasTexture, standard, add, grain }) {
+  const clear = clearGlass(canvasTexture);
   const liner = new Group();
   liner.rotation.y = Math.PI;
   liner.position.z = -.011;
@@ -1139,22 +1145,17 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
   put(box(137,922,481,1071),standard({color:0x555d4b,roughness:.81,bumpMap:grain,bumpScale:.4}),
     .01,.033,[194,340,432].map(x=>cut(x,1003)),.003);
 
-  // White seal, dark carrier, three coated windows and their moulded locating clips.
+  // White seal, dark carrier, three clear windows and their moulded locating clips.
   put(rect(312,36,554,390,75),seal,.01,.02,[],0);
   put(rect(319,41,551,385,70),rubber,.03,.035,[],0);
   put(rect(412,72,519,352,45),rib,.065,.014,[],0);
   for (const [name,size,round] of [['main',42,false],['macro',30,true],['wide',30,false]]) {
     const [a,b] = optics[name], x=309-a*75, y=625-b*75;
     const window = r => round ? cut(x,y,r) : rect(x-r,y-r,x+r,y+r,9);
-    const warm = name==='main';
-    const map = canvasTexture(160,160,c=>{
-      const t = c.createRadialGradient(80,86,0,80,86,96);
-      const colors = warm ? ['#ffddc4','#f9b390','#864d4b','#49363b'] : ['#e3fcff','#a6ebff','#46729b','#26394e'];
-      [0,.5,.54,1].forEach((p,i)=>t.addColorStop(p,colors[i]));
-      c.fillStyle=t; c.fillRect(0,0,160,160);
-    });
-    const glass = wrap(solid(window(size),xy,.018,0),xy,[x-size,y-size,x+size,y+size]);
-    add(liner,glass,standard({map,roughness:.24,metalness:.24,studio:.35}),0,0,.08);
+    // a foam frame around a round, clear opening
+    const r = size * (round ? .7 : name === 'main' ? .55 : .53);
+    put(window(size),foam,.08,.018,[cut(x,y,r)],0);
+    add(liner,wrap(solid(arc(x,y,r+1,0,2,40),xy,.004,0),xy,[x-r,y-r,x+r,y+r]),clear,0,0,.086);
     put(window(size+5),rib,.078,.086,[window(size)],.003);
     for (const sign of [-1,1]) for(const k of [-.57,.57]) {
       const h = size+4, d=k*size;
@@ -1166,8 +1167,8 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
   put(box(u-12,v-12,u+12,v+12),foam,.08,.038,[cut(u,v,6)],0);
   const [fx,fy]=optics.flash, x=309-fx*75, y=625-fy*75;
   put(rect(x-20,y-31,x+20,y+55,6),rib,.065,.04,[rect(x-12,y-24,x+12,y+46,10)],0);
-  put(rect(x-10,y-21,x+10,y+21,9),seal,.067,.019,[],0);
-  put(cut(x,y+33,8),seal,.067,.018,[],0);
+  add(liner,wrap(solid(rect(x-10,y-21,x+10,y+21,9),xy,.004,0),xy,[x-10,y-21,x+10,y+21]),clear,0,0,.086);
+  put(cut(x,y+33,8),rubber,.067,.018,[],0);
   batchHardware(liner,[rib,rubber,seal,foam]);
   return liner;
 }

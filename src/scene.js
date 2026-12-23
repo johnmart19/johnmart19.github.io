@@ -6,7 +6,7 @@ import {
   Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { optics, paintGlass, buildInside, buildKeys, buildLiner, buildPanel, buildTray } from './parts.js';
+import { optics, paintGlass, buildInside, buildKeys, buildLiner, buildPanel, buildTray, clearGlass } from './parts.js';
 import { home, layout, tune, tuned } from './tune.js';
 
 // One unit is 10 mm. The POCO F3 is 76.4 x 163.7 x 7.8 mm.
@@ -225,8 +225,8 @@ function buildPhone(env, art) {
   // microphone behind a round mesh
   // The inner face: black print with clear openings, sized from a photo. Only worth drawing when the glass is shown alone.
   const inner = cam.inner = new Group(); inner.visible = false; cam.add(inner);
-  { const clear = physical({ color: 0x35505f, roughness: .08, clearcoat: 1, envMapIntensity: 1.1 }), rim = standard({ color: 0x15171b, roughness: .5, metalness: .4 });
-    const pane = (shape, edge, x, y) => { const a = add(inner, new ShapeGeometry(edge, 40), rim, x, y, -.0265), b = add(inner, new ShapeGeometry(shape, 40), clear, x, y, -.028); a.rotation.y = b.rotation.y = Math.PI; };
+  { const clear = clearGlass(canvasTexture), rim = standard({ color: 0x15171b, roughness: .5, metalness: .4 });
+    const pane = (shape, edge, x, y) => { const a = add(inner, new ShapeGeometry(edge, 40), rim, x, y, -.0265), g = new ShapeGeometry(shape, 40), b = add(inner, g, clear, x, y, -.028); { g.computeBoundingBox(); const q = g.boundingBox, w = q.max.x - q.min.x, h = q.max.y - q.min.y; fitted(g, w, h); } a.rotation.y = b.rotation.y = Math.PI; };
     for (const [name, d] of [['main', .95], ['macro', .58], ['wide', .84], ['mic', .2]]) pane(rounded(d, d, d / 2), rounded(d + .1, d + .1, d / 2 + .05), ...axis(name));
     pane(rounded(.24, .56, .12), rounded(.34, .66, .17), ...axis('flash')); }
   const mic = new Group(); mic.position.set(...axis('mic'), .151); cam.add(mic);
