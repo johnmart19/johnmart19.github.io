@@ -1,5 +1,5 @@
 // The explorer on /inside/: the whole phone, both sides of the board, and every part on its own.
-import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
+import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, Spherical, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
 import { buildPhone, studio } from './scene.js';
@@ -133,6 +133,20 @@ export async function start(root, base) {
   const go = hash => { if (hash !== location.hash) history.pushState(null, '', hash || location.pathname); select(hash); if (innerWidth < 1000) scrollTo({ top: root.offsetTop - 8, behavior: calm.matches ? 'auto' : 'smooth' }); };
   root.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(a.hash); } });
   addEventListener('popstate', () => select(location.hash));
+
+  // The same with the keyboard.
+  canvas.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const x = { ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0, y = { ArrowUp: 1, ArrowDown: -1 }[e.key] ?? 0;
+    if (x || y) {
+      if (flight) { flight = null; controls.enabled = true; }
+      const d = camera.position.clone().sub(controls.target);
+      if (e.shiftKey) { const step = d.length() * .08, m = new Vector3().setFromMatrixColumn(camera.matrix, 0).multiplyScalar(x * step).add(new Vector3().setFromMatrixColumn(camera.matrix, 1).multiplyScalar(y * step)); controls.target.add(m); camera.position.add(m); }
+      else { const s = new Spherical().setFromVector3(d); s.theta += x * .17; s.phi = clamp(s.phi - y * .14, .1, Math.PI - .1); camera.position.copy(controls.target).add(d.setFromSpherical(s)); }
+      camera.lookAt(controls.target); wake();
+    } else if (e.key === '+' || e.key === '=') $('.zoom [value="0.7"]').click(); else if (e.key === '-') $('.zoom [value="1.4"]').click(); else if (e.key === '0') draw(); else return;
+    e.preventDefault();
+  });
 
   // For the checks: where a part is on the screen.
   root.spot = ref => { const p = place(ref); if (!p) return null; const q = parts.inside.localToWorld(new Vector3(p.x, p.y, p.side > 0 ? .1 : 0)).project(camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; };
