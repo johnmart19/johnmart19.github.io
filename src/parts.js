@@ -523,9 +523,18 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     c.strokeStyle = '#e8ebef'; c.lineWidth = 1; c.strokeRect(114, 184, 6, 106); c.beginPath(); c.moveTo(108, 184); c.lineTo(117, 168); c.lineTo(126, 184); c.closePath(); c.fillStyle = '#15171b'; c.fill(); c.stroke();
     c.fillStyle = '#30343b'; c.fillRect(98, 494, 48, 8); c.fillRect(98, 507, 48, 2);
   });
-  add(cover, wrap(solid([[97,36],[151,36],[151,94],[156,137],[156,408],[145,465],[145,535],[138,545],[94,545],[100,530],[100,395],[97,384]], loose, .03, .006), loose, R, [90, 300]), standard({ map: ribbon, roughness: .4, metalness: .3 }), 0, 0, -.12);
-  add(cover, solid(box(97, 22, 153, 38), loose, .09, .012), steel, 0, 0, -.15); add(cover, solid(box(90, 543, 140, 568), loose, .09, .012), steel, 0, 0, -.15);
-  for (const [x0, y0, x1, y1] of [[97, 22, 153, 38], [90, 543, 140, 568]]) { const [a, b] = loose(x0, y0), [c, d] = loose(x1, y1); pins(cover, (a + c) / 2, (b + d) / 2, Math.abs(c - a) * .9, Math.abs(d - b) * .8, -.15, 16); }
+  // It lies on the battery, climbs over the motor and drops onto the charging board (i2721556, i2721599).
+  const edges = { left: [[36, 97], [384, 97], [395, 100], [530, 100], [545, 94]], right: [[36, 151], [94, 151], [137, 156], [408, 156], [465, 145], [535, 145], [545, 138]] };
+  const height = [[3.6, .256], [3.1, .256], [2.9, .28], [-5.42, .28], [-5.76, .42], [-6.58, .42], [-6.7, .3], [-6.76, .256], [-7.2, .256]];
+  const between = (list, v) => { let i = 1; while (i < list.length - 1 && (list[0][0] < list[1][0] ? v > list[i][0] : v < list[i][0])) i++; const [a, b] = [list[i - 1], list[i]]; return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0]))); };
+  const rows = [...new Set([...Array.from({ length: 60 }, (_, i) => 36 + i * 509 / 59), ...edges.left.map(e => e[0]), ...edges.right.map(e => e[0]), ...Array.from({ length: 34 }, (_, i) => 440 + i * 3.2)])].sort((a, b) => a - b);
+  for (const face of [1, -1]) {
+    const at = [], uv = [], index = [];
+    rows.forEach((v, i) => { for (const e of [edges.left, edges.right]) { const u = between(e, v), [x, y] = loose(u, v); at.push(x, y, between(height, y) + (face > 0 ? .012 : 0)); uv.push((u - R[0]) / (R[2] - R[0]), 1 - (v - R[1]) / (R[3] - R[1])); } if (i) { const n = i * 2 - 2; index.push(...(face > 0 ? [n, n + 2, n + 1, n + 1, n + 2, n + 3] : [n, n + 1, n + 2, n + 1, n + 3, n + 2])); } });
+    const strip = new BufferGeometry(); strip.setAttribute('position', new Float32BufferAttribute(at, 3)); strip.setAttribute('uv', new Float32BufferAttribute(uv, 2)); strip.setIndex(index); strip.computeVertexNormals();
+    add(inside, strip, standard(face > 0 ? { map: ribbon, roughness: .4, metalness: .3 } : { color: 0x17191d, roughness: .5, metalness: .25 }));
+  }
+  for (const [x0, y0, x1, y1] of [[97, 22, 153, 38], [90, 543, 140, 568]]) { add(inside, solid(box(x0, y0, x1, y1), loose, .07, .012), steel, 0, 0, .19); const [a, b] = loose(x0, y0), [c, d] = loose(x1, y1); pins(inside, (a + c) / 2, (b + d) / 2, Math.abs(c - a) * .9, Math.abs(d - b) * .8, .19, 16); }
 
   tag('mainCable');
   // ---- lower end: charging board, SIM reader, motor
