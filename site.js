@@ -21,9 +21,12 @@ for (const button of copyable) {
 const lab = document.querySelector('.lab');
 if (lab && document.documentElement.classList.contains('has3d')) {
   const base = new URL('.', document.currentScript?.src ?? location.href).href;
+  // A direct link shows its text at once; the 3D view may take a while.
+  const linked = lab.querySelector(`.about article[id="${CSS.escape(location.hash.slice(1))}"]`);
+  if (linked) { linked.classList.add('first'); lab.querySelector('#welcome').hidden = true; }
   import(base + 'explore.js')
     .then(({ start }) => start(lab, base))
-    .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); });
+    .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); lab.querySelector('#welcome').hidden = false; for (const a of lab.querySelectorAll('.about article')) a.hidden = a.id === 'small'; linked?.scrollIntoView(); });
 }
 const stage = document.querySelector('.stage');
 if (stage && document.documentElement.classList.contains('has3d')) {
