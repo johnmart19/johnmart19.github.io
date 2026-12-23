@@ -1025,7 +1025,8 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
 // The aluminium frame, seen from the back (T) and from the display side (F).
 export function buildTray(frame, { canvasTexture, standard, physical, add }) {
   let q = 77; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
-  const T = (x, y) => [(x - 143) / 34.3, 8.185 - (y - 11) / 35.4], F = (x, y) => [(x - 151) / 34.8, 8.185 - (y - 10) / 35.3];
+  // T: photo of the inside. Its plate lies deeper than the screen side, so it looks smaller; the scale comes from three holes seen on both sides.
+  const T = (x, y) => [(x - 144) / 33.28, 8.777 - y / 34.17], F = (x, y) => [(x - 151) / 34.8, 8.185 - (y - 10) / 35.3];
   const trace = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); };
   const speckle = (c, p, base = '#a89f93') => { c.save(); trace(c, p); c.clip(); const xs = p.map(v => v[0]), ys = p.map(v => v[1]), l = Math.min(...xs), t = Math.min(...ys), w = Math.max(...xs) - l, h = Math.max(...ys) - t; c.fillStyle = base; c.fillRect(l, t, w, h); for (let i = 0; i < w * h * 1.6; i++) { c.fillStyle = i % 2 ? '#d8d0c455' : '#5e574e55'; c.fillRect(l + rnd() * w, t + rnd() * h, .7, .7); } c.restore(); };
   const disc = (x, y, m) => { const n = 28; return Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * Math.PI * 2) * m, y + Math.sin(i / n * Math.PI * 2) * m]); };
@@ -1037,8 +1038,9 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
   const oled = (x,y) => [(x-276)/62.5, 8.185-(y-58)/62.5];
   const arc = (cx, cy, m, a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + Math.cos(t) * m, cy + Math.sin(t) * m]; });
   const tongue = [[118,191],[160,191],[183,350],...arc(163,367,20,-.11,Math.PI-.13)];
-  const map = canvasTexture(262 * 5, 579 * 5, c => {
-    c.scale(5, 5); c.translate(-12, -11); c.fillStyle = '#b3b5b9'; c.fillRect(12, 11, 262, 579);
+  // One sheet for both faces of the plate: the inside on the left, the screen side on the right.
+  const map = canvasTexture(524 * 5, 579 * 5, c => {
+    c.scale(5, 5); c.save(); c.beginPath(); c.rect(0, 0, 262, 579); c.clip(); c.translate(-12, -11); c.fillStyle = '#b3b5b9'; c.fillRect(12, 11, 262, 579);
     for (let i = 0; i < 9000; i++) { c.fillStyle = i % 2 ? '#ffffff14' : '#00000012'; c.fillRect(12 + rnd() * 262, 11 + rnd() * 579, 1.6, .7); }
     c.fillStyle = '#1b1c1f'; c.fillRect(12, 11, 262, 20); c.fillRect(12, 11, 15, 579); c.fillRect(260, 11, 14, 579); c.fillRect(12, 574, 262, 16);
     for (let i = 0; i < 46; i++) { c.fillStyle = i % 3 ? '#3a3c40' : '#c79a45'; c.fillRect(i % 2 ? 19 : 262, 30 + rnd() * 530, 5, 4 + rnd() * 9); }
@@ -1057,8 +1059,8 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
     speckle(c,[[109,102],[201,102],[201,117],[185,117],[177,110],[109,110]],'#a89f93');
     // Lower reliefs, woven contact pads and latch slots.
     for (const b of [[94,494,237,501],[160,507,208,545],[199,541,234,572],[56,514,92,553]]) mill(soft(...b),1);
-    c.fillStyle='#15171b'; trace(c,soft(91,509,112,530,8)); c.fill();
-    speckle(c,soft(94,510,109,528,6),'#827566');
+    
+    
     for (const [x,y] of [[24,341],[24,361],[24,382],[24,404],[26,443],[26,474]]) {
       c.fillStyle='#08090b'; c.beginPath(); c.roundRect(x,y,6,13,2); c.fill();
     }
@@ -1067,9 +1069,22 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
     c.fillStyle = '#e9ebee'; c.font = '600 7px system-ui'; c.globalAlpha = .55; c.fillText('K11A  MW2 M4', 101, 88); c.globalAlpha = 1;
     for (const [x, y] of [[34, 45], [213, 34], [253, 48], [165, 70], [207, 65], [92, 103], [128, 179], [244, 181], [134, 508], [28, 511], [256, 508], [102, 565], [250, 565], [253, 105]]) { c.fillStyle = '#d5d7da'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.strokeStyle = '#7d8085'; c.lineWidth = .8; c.stroke(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(x, y, 2.3, 0, 7); c.fill(); }
     c.fillStyle = '#121316'; trace(c, soft(163, 24, 198, 60)); c.fill(); trace(c, soft(187, 532, 233, 571)); c.fill(); trace(c, soft(126, 562, 178, 582)); c.fill(); for (const [x, y] of [[101, 42], [101, 55], [34, 154], [34, 166], [236, 36], [254, 92], [254, 113], [254, 160], [24, 545]]) { c.fillStyle = '#c4902f'; c.fillRect(x, y, 8, 7); }
+    c.restore(); c.save(); c.beginPath(); c.rect(262, 0, 262, 579); c.clip(); c.translate(242, -11);
+    c.fillStyle = '#b4b6ba'; c.fillRect(20, 11, 262, 579);
+    for (let i = 0; i < 9000; i++) { c.fillStyle = i % 2 ? '#ffffff12' : '#00000010'; c.fillRect(20 + rnd() * 262, 11 + rnd() * 579, 1.6, .7); }
+    const line = (p, close) => { for (const [d, w, ink] of [[.7, 1.8, '#7a7d8399'], [0, 1, '#dcdee1']]) { c.save(); c.translate(d, d); c.lineWidth = w; c.strokeStyle = ink; c.lineJoin = 'round'; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (close) c.closePath(); c.stroke(); c.restore(); } };
+    line([[98, 442], [101, 462], [118, 465], [128, 472], [160, 474], [190, 470], [196, 462], [198, 436], [255, 435], [262, 445], [262, 500]]); line([[45, 474], [92, 474], [100, 483], [158, 483], [160, 478], [178, 478], [181, 486], [200, 486], [204, 494], [262, 494]]); line([[40, 499], [255, 499]]);
+    line(soft(90, 545, 216, 557, 3), true); speckle(c, soft(91, 533, 123, 541, 1), '#9d968b'); speckle(c, soft(44, 536, 56, 556, 2), '#8f887d');
+    c.fillStyle = '#5d6270'; c.font = '600 8px system-ui'; c.textAlign = 'center'; c.save(); c.translate(146, 428); c.rotate(Math.PI / 2); c.fillText('8  8', 0, 0); c.restore();
+    for (const [x, y] of [[45, 508], [269, 512], [266, 562], [119, 551], [152, 550]]) { c.fillStyle = '#d5d7da'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.strokeStyle = '#7d8085'; c.lineWidth = .8; c.stroke(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fill(); }
+    c.restore();
   });
-  const plate = solid(soft(14, 13, 272, 588, 26), T, .07, .01, [disc(142, 43, 6.4), disc(221, 89, 8.6), soft(51,454,93,485,4), soft(197,443,245,468,3), soft(207,486,254,497,3), soft(41,510,60,550,4), soft(221,506,233,532,3)]);
-  add(inner, wrap(plate, T, [12, 11, 274, 590]), standard({ map, roughness: .5, metalness: .62, studio: .4 }), 0, 0, -.19);
+  // Everything that goes right through, in the photo of the inside: selfie camera, round window, cable and speaker openings.
+  const through = [disc(144, 43, 7), disc(221.5, 88.5, 9), [[47, 451], [50, 448], [75, 448], [83, 455], [92, 458], [93, 480], [90, 483], [50, 483], [47, 480]], [[195, 439], [198, 437], [245, 436], [249, 440], [249, 461], [246, 464], [198, 464], [195, 461]], [[206, 480], [250, 480], [252, 492], [207, 493]], [[42, 503], [60, 503], [60, 515], [54, 523], [53, 543], [41, 546], [39, 520]], disc(111.5, 509, 8), [[222, 510], [235, 510], [236, 531], [224, 529]], [[173, 501], [187, 501], [186, 508], [175, 508]]];
+  const plate = solid(soft(19, 22, 269, 577, 26), T, .07, .01, through);
+  wrap(plate, T, [12, 11, 274, 590]); { const { position: p, normal: n, uv } = plate.attributes;
+    for (let i = 0; i < p.count; i++) n.getZ(i) < -.5 ? uv.setXY(i, (262 + 131 - p.getX(i) * 34.8) / 524, 1 - ((8.185 - p.getY(i)) * 35.3 - 1) / 579) : uv.setX(i, uv.getX(i) / 2); }
+  add(inner, plate, standard({ map, roughness: .5, metalness: .62, studio: .4 }), 0, 0, -.19);
   const graphite = physical({ color: 0x0c0d10, roughness: .34, metalness: .4, clearcoat: .8, clearcoatRoughness: .1, studio: .16 }), metal = standard({ color: 0xb9bbc0, roughness: .45, metalness: .85, studio: .5 }), dark = standard({ color: 0x15161a, roughness: .55, metalness: .1 }), copper = standard({ color: 0xc98a62, roughness: .42, metalness: 1, studio: .5 });
   for (const p of [tongue, [[142, 419], [165, 441], [142, 463], [119, 441]]]) add(inner, solid(p, T, .008, .001), graphite, 0, 0, -.118);
   // raised walls around the battery and the boards, and the pocket of the main camera
@@ -1079,12 +1094,21 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
 
   batchHardware(inner,[metal,dark,graphite]);
 
-  // the side under the display
-  const film = canvasTexture(780, 260, c => { c.scale(5, 5); c.translate(-82, -500); c.fillStyle = '#e8b400'; c.fillRect(82, 500, 156, 52); c.fillStyle = '#f7efcf'; for (const [x, n] of [[90, 1], [100, 2], [112, 1], [126, 1], [141, 4], [161, 4], [178, 1], [192, 1], [205, 4], [216, 4], [227, 4]]) for (let i = 0; i < n; i++) { c.beginPath(); c.arc(x, 512 + i * 8, 2, 0, 7); c.fill(); } });
-  const flat = (p, m, z = .207) => add(frame, solid(p, F, .008, .001), m, 0, 0, z);
-  flat([...arc(54, 52, 29, Math.PI, Math.PI * 1.5), ...arc(248, 52, 29, -Math.PI / 2, 0), [277, 188], [256, 188], [256, 39], [196, 39], [190, 58], [50, 58], [50, 252], [25, 252]], copper); flat([[196, 41], [251, 41], [251, 399], [52, 399], [52, 98], [80, 96], [82, 62], [190, 62]], graphite, .209);
-  add(frame, wrap(solid([[82, 505], [110, 505], [112, 513], [126, 513], [126, 505], [174, 505], [174, 528], [196, 528], [196, 505], [236, 505], [236, 540], [126, 540], [126, 530], [90, 530]], F, .008, .001), F, [82, 500, 238, 552]), standard({ map: film, roughness: .45, metalness: .3 }), 0, 0, .209);
-  flat([[60, 545], [90, 545], [90, 558], [216, 558], [216, 545], [242, 545], [262, 570], [262, 580], [50, 580]], graphite, .209); add(frame, new TorusGeometry(.33, .07, 10, 40), metal, ...F(151, 33), .21);
+  // The side under the display, from the second photo. The openings of the plate go through every sheet on it.
+  const G = (x, y) => { const [a, b] = T(x, y); return [151 - a * 34.8, 10 + (8.185 - b) * 35.3]; }, open = through.map(h => h.map(([x, y]) => G(x, y)));
+  const face = new Group(); frame.add(face);
+  const flat = (p, m, z = .207, holes = []) => add(face, solid(p, F, .008, .001, holes), m, 0, 0, z);
+
+  // copper around the selfie camera, graphite over the battery, the yellow film and the tape at the lower edge
+  flat([...arc(54, 52, 29, Math.PI, Math.PI * 1.5), ...arc(248, 52, 29, -Math.PI / 2, 0), [277, 188], [256, 188], [256, 39], [198, 39], [194, 54], [188, 59], [50, 59], [50, 252], [25, 252]], copper, .207, [disc(...G(144, 43), 13)]);
+  flat([[198, 41], [250, 41], [250, 399], [52, 399], [52, 99], [70, 98], [78, 95], [84, 87], [85, 61], [145, 61], [146, 71], [151, 76], [156, 71], [157, 61], [189, 61], [196, 55]], graphite, .209);
+  const film = canvasTexture(780, 260, c => { c.scale(5, 5); c.translate(-82, -500); c.fillStyle = '#e8b400'; c.fillRect(82, 500, 156, 52); c.fillStyle = '#f7efcf'; for (const [x, ys] of [[89, [512]], [101, [512]], [95, [523]], [105, [523]], [115, [523]], [125, [523]], [140, [512, 521, 534]], [161, [512, 521, 534]], [178, [534]], [192, [534]], [204, [512, 520, 527, 534]], [216, [512, 520, 527, 534]], [227, [512, 520, 527, 534]]]) for (const y of ys) { c.beginPath(); c.arc(x, y, 1.9, 0, 7); c.fill(); } });
+  const [ex, ey] = G(111.5, 509);
+  add(face, wrap(solid([[82, 505], [104, 505], [105, 516], [122.5, 516], [123, 504], [172, 504], ...arc(ex, ey, 11, Math.PI * 1.2, Math.PI * -.2, 14), [198, 506], [236, 506], [236, 539], [210, 539], [208, 541], [126, 541], [126, 531], [90, 531], [88, 520]], F, .008, .001), F, [82, 500, 238, 552]), standard({ map: film, roughness: .45, metalness: .3 }), 0, 0, .209);
+  flat([[60, 544], [89, 544], [89, 558], [217, 558], [217, 544], [242, 544], [246, 556], [262, 565], [262, 579], [52, 579]], graphite, .209); for (const [x, y] of [[183, 568], [200, 567]]) flat(disc(x, y, 4), copper, .218);
+  // flat ring around the selfie camera
+  add(face, solid(disc(...G(144, 43), 13), F, .02, .004, [disc(...G(144, 43), 7)]), metal, 0, 0, .204);
+  batchHardware(face, [copper, graphite, metal]);
 }
 
 // MobileSentrix 107182200684, view 4 at half scale, cropped to 620 x 1250.
