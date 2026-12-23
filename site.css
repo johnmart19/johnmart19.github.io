@@ -240,7 +240,7 @@ html:not(.has3d) .index { columns: 260px; margin-bottom: 48px; } html:not(.has3d
 .tip, .size { position: absolute; left: 0; top: 0; pointer-events: none; padding: 5px 10px; border-radius: 7px; background: #0d1117e8; border: 1px solid #ffffff2b; font-size: 14px; white-space: nowrap; } .size { font: 13px var(--mono); }
 @media (max-width: 520px) { .top nav { width: 100%; justify-content: space-between; gap: 6px 10px; } }
 @media (min-width: 1200px) {
-  .has3d .lab { width: calc(100% - 40px); max-width: 1720px; display: grid; grid-template-columns: 270px minmax(0, 1fr) 390px; gap: 22px; height: calc(100vh - 92px); min-height: 560px; } .has3d .index, .has3d .about { overflow: auto; padding: 2px 8px 30px 2px; scrollbar-width: thin; scrollbar-color: #3a4354 transparent; } .has3d .bench { height: 100%; }
+  .has3d .lab { width: calc(100% - 40px); max-width: 1720px; display: grid; grid-template-columns: 270px minmax(0, 1fr) 390px; gap: 22px; height: calc(100vh - 92px); min-height: 400px; } .has3d .index, .has3d .about { overflow: auto; padding: 2px 8px 30px 2px; scrollbar-width: thin; scrollbar-color: #3a4354 transparent; } .has3d .bench { height: 100%; }
 }
 @media (max-width: 1199px) {
   .bench .open { left: 12px; right: 64px; transform: none; justify-content: center; } .open input { flex: 1; width: auto; min-width: 0; }
