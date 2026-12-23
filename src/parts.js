@@ -569,8 +569,19 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const eyes = [[61,333],[708,182]];
   const drill = (x,y) => Array.from({length:20},(_,i)=>[x+25*Math.cos(i*Math.PI/10),y+25*Math.sin(i*Math.PI/10)]);
   const L = [0,0,780,445];
-  const small = art(L,1,c=>{
-    c.fillStyle='#19191d'; c.fillRect(0,0,780,445);
+  // user5/1: the side that faces the screen, 1250 px wide and seen from there. Both sides share two screw holes.
+  const under = (x,y) => [708-(x-143)/1.519,182+(y-298)/1.536];
+  const small = art([0,0,780,890],1,c=>{
+    c.fillStyle='#19191d'; c.fillRect(0,0,780,890);
+    c.save(); c.translate(0,445); c.translate(708+143/1.519,182-298/1.536); c.scale(-1/1.519,1/1.536);
+    c.strokeStyle='#33343a'; c.lineWidth=5;
+    for(let i=0;i<6;i++){ c.beginPath(); c.moveTo(610+i*22,150); c.lineTo(610+i*22,190+i*8); c.lineTo(470+i*16,300); c.lineTo(455+i*16,345); c.stroke(); c.beginPath(); c.moveTo(700,205+i*11); c.lineTo(790+i*8,300); c.lineTo(1000,318+i*4); c.stroke(); }
+    c.strokeStyle='#c8a571'; c.lineWidth=22; c.beginPath(); c.arc(143,298,58,0,7); c.stroke(); c.beginPath(); c.arc(1126,530,60,-.2,1.5); c.stroke(); c.beginPath(); c.arc(1126,530,60,1.75,3); c.stroke();
+    c.fillStyle='#c8a571'; c.beginPath(); c.arc(1020,484,24,0,7); c.fill(); c.fillRect(786,138,24,50); c.fillRect(924,138,22,54); c.fillRect(720,277,36,7);
+    text(c,'94V-0',62,102,44,'#d8be91',600); text(c,'06-02',62,162,44,'#d8be91',600); text(c,'156',950,606,52,'#d9d2c0',600);
+    for(const [x,y,n,m,q] of [[400,232,4,2,22],[832,150,4,2,21],[105,440,3,4,21],[164,460,2,3,21],[606,134,8,1,21],[660,158,2,1,21],[778,198,4,1,21]])
+      for(let i=0;i<n;i++) for(let j=0;j<m;j++){ c.fillStyle='#8f7f5e'; c.fillRect(x+q*i,y+q*j,15,17); c.fillStyle='#dedbd0'; c.fillRect(x+q*i+4,y+q*j+4,7,8); }
+    c.restore();
     c.lineWidth=3; c.strokeStyle='#383438';
     for(let i=0;i<5;i++){
       c.beginPath(); c.moveTo(270,55+i*11); c.lineTo(315,55+i*11);
@@ -586,10 +597,12 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
       }
     }
     text(c,'4–6',197,314,31,'#d8be91',600);
-    text(c,'MCHMK40–5G',715,226,18,'#d8be91',600,Math.PI/2);
-    text(c,'CY2106C',689,241,19,'#d8be91',600,Math.PI/2);
+    text(c,'WCHMK40-5G',715,226,18,'#d8be91',600,Math.PI/2);
+    text(c,'-CT2106C',689,241,19,'#d8be91',600,Math.PI/2);
   });
-  add(inside,wrap(solid(border,port,.1,.005,eyes.map(p=>drill(...p))),port,L,[420,250]),
+  const smallBoard = wrap(solid(border,port,.1,.005,eyes.map(p=>drill(...p))),port,L);
+  { const {normal:n,uv}=smallBoard.attributes; for(let i=0;i<n.count;i++) uv.setY(i,(uv.getY(i)+(n.getZ(i)<-.5?0:1))/2); }
+  add(inside,smallBoard,
     standard({map:small,roughness:.52,metalness:.3}));
   const block = (x,y,w,h,z,d,material) =>
     add(inside,new BoxGeometry(w*.36/109.7,h*.37/109.7,d),material,...port(x,y),z+d/2);
@@ -686,12 +699,17 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     add(u,new BoxGeometry(.83,.018,.011),steel,0,.09,.188);
     for(let i=0;i<5;i++) add(u,new CylinderGeometry(.018,.018,.009,10).rotateX(Math.PI/2),steel,(i-2)*.065,.195,.189);
     for(const x of [-.505,.505]) for(const y of [.2,-.12]) add(u,new BoxGeometry(.13,.10,.03),steel,x,y,-.05);
-    // parts on the side that faces the display
-    for (const [x, y, w, h, c] of [[430, 612, 30, 14, 0], [466, 612, 30, 14, 0], [584, 614, 36, 14, 1], [598, 634, 26, 14, 0], [455, 634, 26, 24, 2], [512, 632, 14, 12, 2], [530, 632, 14, 12, 2], [548, 630, 14, 12, 2], [402, 712, 16, 20, 2]]) { const [p, q] = lower(x, y); add(inside, new BoxGeometry(w / 110, h / 110, .06), [gold, tin, black][c], p, q, -.03); }
-    for (let i=0;i<12;i++) block(296+i*20,223,10,36,-.055,.055,gold);
-    for (const [x,y,n] of [[197,88,5],[310,126,6],[575,82,4],[672,267,3]]) {
-      for (let i=0;i<n;i++) block(x+i*14,y,8,16,-.035,.035,tin);
-    }
+    // The side that faces the screen: the folded shell with its clips, one row of soldered pins, three contact springs.
+    const low=(x,y,w,h,up,d,m)=>block(...under(x,y),w/1.519,h/1.536,-up-d,d,m), shine=standard({color:0xc9c8c4,roughness:.36,metalness:.95,roughnessMap:brushed,studio:.6});
+    low(610,430,385,62,0,.075,shine); low(605,575,415,130,0,.085,shine); low(605,484,390,60,0,.05,shine);
+    for(const x of [470,545,602,658,735]) low(x,484,x===470||x===735?40:26,x===470||x===735?22:50,.05,.006,black);
+    for(let i=0;i<13;i++) low(436+i*27.5,376,15,44,0,.03,i%3===1?tin:gold); low(600,376,350,12,.03,.012,black);
+    for(const [x,y] of [[338,386],[866,386],[334,570],[862,570]]) { low(x,y,56,100,0,.022,tin); low(x+(x<600?36:-36),y-4,64,56,.022,.045,shine); }
+    for(const [x,y] of [[448,436],[510,436],[580,436],[638,436],[702,436],[768,434]]) add(inside,new CylinderGeometry(.016,.016,.008,12).rotateX(Math.PI/2),steel,...port(...under(x,y)),-.079);
+    for(const [x,y] of [[486,540],[540,540],[662,540],[722,540],[490,608],[540,608],[662,608],[722,608]]) add(inside,new CylinderGeometry(.016,.016,.008,12).rotateX(Math.PI/2),steel,...port(...under(x,y)),-.089);
+    for(const [x,y,t] of [[246,130,1],[382,130,-1],[898,274,-1]]) { low(x,y,104,50,0,.02,tin); low(x-t*22,y,56,40,.02,.028,tin); low(x+t*24,y,44,28,.02,.05,gold); }
+    for(const [x,y] of [[719,181],[754,181],[710,224],[746,224]]) low(x,y,29,30,0,.02,tin);
+    for(const [x,y] of [[409,188],[409,210],[166,427],[182,411]]) low(x,y,14,12,0,.018,tin);
   }
   tag('usbBoard');
   // The small antenna board at the lower left, drawn beside the motherboard on the same page.
