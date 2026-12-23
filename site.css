@@ -235,13 +235,13 @@ html:not(.has3d) .index { columns: 260px; margin-bottom: 48px; } html:not(.has3d
 [data-view][data-count]:not([data-count=""])::after { content: attr(data-count); margin-left: 7px; padding: 1px 6px; border-radius: 7px; background: #ffffff26; font-size: 12px; }
 .wait { position: absolute; left: 0; right: 0; top: 46%; margin: 0; text-align: center; color: #aeb9ca; font-size: 15px; pointer-events: none; } .ready .wait { display: none; } .has3d:not(.ready) .views, .has3d:not(.ready) .zoom, .has3d:not(.ready) .bench .open, .has3d:not(.ready) .moves { visibility: hidden; } .has3d.linked:not(.ready) #welcome { display: none; } .has3d:not(.ready) .about > article { display: none; } .has3d:not(.ready) .about > article.first { display: block; }
 .moves { position: absolute; left: 14px; bottom: 14px; margin: 0; max-width: 190px; color: #aeb9ca; font-size: 13px; line-height: 1.35; pointer-events: none; padding: 7px 10px; border-radius: 9px; background: #151922c8; } .moves .coarse { display: none; } .lab[data-view=phone] .moves { bottom: 68px; }
-@media (pointer: coarse) { .moves .fine { display: none; } .moves .coarse { display: inline; } } @media (max-width: 999px) { .moves { display: none; } }
+@media (pointer: coarse) { .moves .fine { display: none; } .moves .coarse { display: inline; } } @media (max-width: 1199px) { .moves { display: none; } }
 .tip, .size { position: absolute; left: 0; top: 0; pointer-events: none; padding: 5px 10px; border-radius: 7px; background: #0d1117e8; border: 1px solid #ffffff2b; font-size: 14px; white-space: nowrap; } .size { font: 13px var(--mono); }
 @media (max-width: 520px) { .top nav { width: 100%; justify-content: space-between; gap: 6px 10px; } }
-@media (min-width: 1000px) {
+@media (min-width: 1200px) {
   .has3d .lab { width: calc(100% - 40px); max-width: 1720px; display: grid; grid-template-columns: 270px minmax(0, 1fr) 390px; gap: 22px; height: calc(100vh - 92px); min-height: 560px; } .has3d .index, .has3d .about { overflow: auto; padding: 2px 8px 30px 2px; scrollbar-width: thin; scrollbar-color: #3a4354 transparent; } .has3d .bench { height: 100%; }
 }
-@media (max-width: 999px) {
+@media (max-width: 1199px) {
   .bench .open { left: 12px; right: 64px; transform: none; justify-content: center; } .open input { flex: 1; width: auto; min-width: 0; }
   .has3d .lab { display: flex; flex-direction: column; } .has3d .bench { order: 0; position: sticky; top: 8px; z-index: 2; height: 54vh; height: 54svh; min-height: 320px; margin-inline: -14px; box-shadow: 0 14px 24px var(--bg); } .has3d .about { order: 1; margin-top: 26px; scroll-margin-top: calc(54svh + 24px); } .has3d .index { order: 2; margin-top: 44px; } .bench button { padding: 7px 10px; font-size: 13px; }
 }

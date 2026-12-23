@@ -130,7 +130,7 @@ export async function start(root, base) {
   }
   history.scrollRestoration = 'manual';
   // Links change the address without letting the browser jump around the page.
-  const go = hash => { if (hash !== location.hash) history.pushState(null, '', hash || location.pathname); select(hash); if (innerWidth < 1000) scrollTo({ top: root.offsetTop - 8, behavior: calm.matches ? 'auto' : 'smooth' }); };
+  const go = hash => { if (hash !== location.hash) history.pushState(null, '', hash || location.pathname); select(hash); if (innerWidth < 1200) scrollTo({ top: root.offsetTop - 8, behavior: calm.matches ? 'auto' : 'smooth' }); };
   root.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(a.hash); } });
   addEventListener('popstate', () => select(location.hash));
 
@@ -230,5 +230,5 @@ export async function start(root, base) {
   };
   new ResizeObserver(() => { resize(); }).observe(stage); resize();
   camera.position.set(-22, 8, -40); controls.target.set(-3, 0, 0);
-  await renderer.compileAsync(scene, camera); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1000 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
+  await renderer.compileAsync(scene, camera); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1200 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
 }
