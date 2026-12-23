@@ -172,14 +172,19 @@ export async function start(root, base) {
 
   // ---- the list and its search
   const search = $('#find'), list = $('.index'), found = $('.found');
+  // "10 µF", "10uf" and "wi-fi" are found the way people type them. Words match from their start.
+  const plain = t => t.toLowerCase().replace(/[µμ]/g, 'u').replace(/ω/g, 'ohm').replace(/wi-fi/g, 'wifi').replace(/(\d),(?=\d)/g, '$1').replace(/(\d)\s+(?=(?:[pnumk]?(?:f|h|v|a|ohm|hz)|mm|mah|gb)\b)/g, '$1').replace(/[^a-z0-9.%±+-]+/g, ' ');
+  const typed = t => plain(t).replace(/(^|\s)([\d.]+)r(?=\s|$)/g, '$1$2ohm').split(' ').filter(Boolean).map(w => w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+  const cards = [...list.querySelectorAll('li')].map(li => [li, ' ' + plain(li.dataset.words)]), tiny = [...Object.keys(data.small).map(r => { const s = data.small[r]; return [r, ' ' + plain(`${r} ${KIND[s[0]]} ${s.slice(1, 5).join(' ')} ${s[6]} ${s[7]} ${data.circuits[s[5]]}`)]; }), ...Object.keys(data.other).map(r => [r, ' ' + plain(`${r} ${data.other[r][0]} ${data.other[r][1]}`)]), ...Object.keys(data.refs).map(r => [r, ' ' + plain(`${r} ${data.entries[data.refs[r]].title}`)])];
   const lookup = () => {
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), test = t => words.every(w => t.includes(w)); let shown = 0;
-    for (const g of list.querySelectorAll('section')) { let any = 0; for (const a of g.querySelectorAll('li')) { const on = test(a.dataset.words); a.hidden = !on; any += on; } g.hidden = !any; shown += any; }
-    const small = words.length ? [...Object.keys(data.small).filter(r => test(`${r} ${data.small[r].slice(0, 5).join(' ')} ${data.small[r][6]} ${data.small[r][7]} ${data.circuits[data.small[r][5]]}`.toLowerCase())), ...Object.keys(data.other).filter(r => test(`${r} ${data.other[r][0]} ${data.other[r][1]}`.toLowerCase()))] : [];
-    found.hidden = !small.length; found.querySelector('p').innerHTML = small.slice(0, 80).map(r => `<a href="#${r}">${r}</a>`).join(''); found.querySelector('h3').textContent = `Small parts: ${small.length}`; $('.circuits').hidden = !!words.length; $('.nothing').hidden = !!(shown || small.length);
+    const words = typed(search.value), test = t => words.every(w => t.includes(' ' + w)); let shown = 0;
+    for (const [li, t] of cards) li.hidden = !test(t);
+    for (const g of list.querySelectorAll('section')) { let any = 0; for (const a of g.querySelectorAll('li')) any += !a.hidden; g.hidden = !any; shown += any; }
+    const small = words.length ? tiny.filter(([, t]) => test(t)).map(([r]) => r) : [];
+    found.hidden = !small.length; found.querySelector('p').innerHTML = small.map(r => `<a href="#${r}">${r}</a>`).join(''); found.querySelector('h3').textContent = `Small parts: ${small.length}`; $('.circuits').hidden = !!words.length; $('.nothing').hidden = !!(shown || small.length);
   };
   search.addEventListener('input', lookup);
-  for (const d of root.querySelectorAll('.circuits details')) d.addEventListener('toggle', () => { const p = d.querySelector('p'); if (d.open && !p.childElementCount) p.innerHTML = [...Object.keys(data.small).filter(r => data.small[r][5] === +d.dataset.page), ...Object.keys(data.other).filter(r => data.other[r][2] === +d.dataset.page)].map(r => `<a href="#${r}">${r}</a>`).join(''); });
+  for (const d of root.querySelectorAll('.circuits details')) d.addEventListener('toggle', () => { const p = d.querySelector('p'); if (d.open && !p.childElementCount) { const on = new Set(d.dataset.pages.split(',').map(Number)); p.innerHTML = [...Object.keys(data.small).filter(r => on.has(data.small[r][5])), ...Object.keys(data.other).filter(r => on.has(data.other[r][2]))].map(r => `<a href="#${r}">${r}</a>`).join(''); } });
 
   // ---- drawing, only when something changed
   let width = 0, height = 0, before = performance.now();
