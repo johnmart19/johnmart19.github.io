@@ -147,6 +147,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const pairs={J6400:25,J6501:20,J6708:15,J6600:12,J6701:12,J6801:12,J6200:5,J6102:5,J5400:4};
   const print = standard({color:0xffffff,roughness:.62}), leaf = standard({color:0xb9b5a8,roughness:.46,metalness:.42});
   const bare=new Set(empty.split(' '));
+  const pale=ref=>(names[ref]??'').startsWith('DP2520');   // ceramic band splitters are light grey
   function populate(layer,rows,map,sign,base,frames=[],marks=[]) {
     const boxes=[], dots=[], caps=[];
     const pad=(x,y,w,h,z,d,color,r=0)=>boxes.push([x,y,base+sign*(z+d/2),w,h,d,color,r]);
@@ -185,8 +186,8 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
       } else if('USQY'.includes(kind)||ref.startsWith('FL')){
         const depth=Math.min(.115,.027+Math.min(w,h)*.21);
         pad(x,y,w,h,0,.016,0x75685b,r);
-        pad(x,y,w*.97,h*.97,.016,depth,kind==='Y'?0x999989:0x272931,r);
-        caps.push([ref,x,y,w*.95,h*.95,base+sign*(depth+.0175),r,kind==='Y']);
+        pad(x,y,w*.97,h*.97,.016,depth,kind==='Y'?0x999989:pale(ref)?0xb4aea4:0x272931,r);
+        caps.push([ref,x,y,w*.95,h*.95,base+sign*(depth+.0175),r,kind==='Y'||pale(ref)]);
       } else if(bare.has(ref)){
         const high=h>w; for(const side of [-1,1]){ const dx=high?0:w*.3*side,dy=high?h*.3*side:0; pad(x+dx*Math.cos(r)-dy*Math.sin(r),y+dx*Math.sin(r)+dy*Math.cos(r),high?w*.86:w*.34,high?h*.34:h*.86,0,.006,0xb9ad8c,r); }
       } else {
@@ -334,10 +335,17 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   flexTile.wrapS = flexTile.wrapT = RepeatWrapping; flexTile.repeat.set(1.6, 1.6);
   const printed = (parent, w, h, x, y, z, draw, k = 220) => { const g = slab(w, h, .015, .006, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return add(parent, g, new MeshStandardMaterial({ transparent: true, roughness: .5, map: canvasTexture(w * k, h * k, c => draw(c, w * k, h * k)) }), x, y, z); };
   // The flex leads turn through the board openings, with their contacts facing down.
+  // The underside of a plug: a black connector with two rows of gold pins.
+  const pins = (parent, x, y, w, h, z, n = 12) => {
+    const wide = w > h, long = Math.max(w, h), short = Math.min(w, h);
+    add(parent, new BoxGeometry(w, h, .034), black, x, y, z - .017);
+    for (let i = 0; i < n; i++) for (const side of [-1, 1]) { const a = (i - (n - 1) / 2) * long * .8 / n, b = side * short * .33; add(parent, new BoxGeometry(...(wide ? [long * .4 / n, short * .22] : [short * .22, long * .4 / n]), .01), gold, x + (wide ? a : b), y + (wide ? b : a), z - .038); }
+  };
   const cable = (from, [dx,dy], half, width, [tx,ty], [pw,ph], lines) => {
     const [cx,cy] = board(tx,ty);
     const plate = solid(box(-pw/2,-ph/2,pw/2,ph/2), (u,v)=>[u,v], .054, .012);
     add(inside,plate,steel,cx,cy,.184);
+    pins(inside,cx,cy,pw*.84,ph*.84,.184);
     printed(inside, pw*.66, ph*.66, cx,cy,.241, (c,W,H) => {
       c.fillStyle = '#363639'; c.fillRect(0,0,W,H);
       const step = Math.min(W,H)/10;
@@ -499,6 +507,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   });
   add(cover, wrap(solid([[97,36],[151,36],[151,94],[156,137],[156,408],[145,465],[145,535],[138,545],[94,545],[100,530],[100,395],[97,384]], loose, .03, .006), loose, R, [90, 300]), standard({ map: ribbon, roughness: .4, metalness: .3 }), 0, 0, -.12);
   add(cover, solid(box(97, 22, 153, 38), loose, .09, .012), steel, 0, 0, -.15); add(cover, solid(box(90, 543, 140, 568), loose, .09, .012), steel, 0, 0, -.15);
+  for (const [x0, y0, x1, y1] of [[97, 22, 153, 38], [90, 543, 140, 568]]) { const [a, b] = loose(x0, y0), [c, d] = loose(x1, y1); pins(cover, (a + c) / 2, (b + d) / 2, Math.abs(c - a) * .9, Math.abs(d - b) * .8, -.15, 16); }
 
   tag('mainCable');
   // ---- lower end: charging board, SIM reader, motor
@@ -679,13 +688,8 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     const tail = new PlaneGeometry(1, 1, 1, side.length - 1), p = tail.attributes.position;
     side.forEach(([y, z], i) => { p.setXYZ(i * 2, x0, y, z); p.setXYZ(i * 2 + 1, x1, y, z); }); tail.computeVertexNormals(); add(g, tail, amber);
     const top = py - .34, low = top - .13, left = -3.43, right = -3.3;
-    add(g, solid([[x1, top], [x1, low], [right, low], [right, 1.98], [right - .07, 1.9], [right - .07, 1.42], [left - .07, 1.42], [left - .07, 1.94], [left, 2.02], [left, top]], at, .016, .003), amber, 0, 0, .035);
-    add(g, solid(box(-3.1, low + .035, -2.72, top - .035), at, .006, .001), pale, 0, 0, .05); add(g, solid(box(left + .03, 2.2, right - .03, 2.6), at, .006, .001), pale, 0, 0, .05);
-    // the end that sits behind the key: sensor contacts on a steel plate, with the round switch dome
-    add(g, solid(box(left - .085, .42, right - .055, 1.5), at, .022, .008), standard({ color: 0xa79f8e, roughness: .5, metalness: .8, studio: .5 }), 0, 0, .03);
-    add(g, solid(box(left - .06, .5, right - .08, 1.36), at, .012, .004), standard({ color: 0x15171b, roughness: .55 }), 0, 0, .053);
-    add(g, new CylinderGeometry(.043, .046, .014, 28).rotateX(Math.PI / 2), leaf, (left + right) / 2 - .07, .93, .07);
-    for (let i = 0; i < 4; i++) for (const y of [.6, 1.26]) add(g, new BoxGeometry(.016, .05, .006), leaf, left - .046 + i * .029, y, .067); }
+    add(g, solid([[x1, top], [x1, low], [right, low], [right, 1.98], [right - .07, 1.9], [right - .07, 1.62], [-3.62, 1.62], [-3.62, .28], [-3.7, .28], [-3.7, 1.74], [left - .07, 1.74], [left - .07, 1.94], [left, 2.02], [left, top]], at, .016, .003), amber, 0, 0, .035);
+    add(g, solid(box(-3.1, low + .035, -2.72, top - .035), at, .006, .001), pale, 0, 0, .05); add(g, solid(box(left + .03, 2.2, right - .03, 2.6), at, .006, .001), pale, 0, 0, .05); }
   tag('powerCable');
   // Volume flex, glued to the frame. The board lies over its gold pads and touches them with springs (J6101).
   { const edge = -3.52, V = (x, y) => [edge + (480 - y) / 243 * .5, 3.4 - (x - 332) / 243];
@@ -1145,7 +1149,9 @@ export function buildKeys(frame, W, { canvasTexture, standard, physical, add, sl
   bar(3.4, 2.1, body);
   for (const e of [-1, 1]) { add(keys, slab(.16, .2, .03, .16, .02, 2), dark, W / 2 - .13, 3.4 + e * .9, .12); add(keys, slab(.1, .3, .03, .1, .02, 2), dark, W / 2 - .09, 3.4 + e * .82, .1); }
   // power key with the fingerprint sensor under its surface
+  const volume = new Set(keys.children);
   bar(.94, 1.43, physical({ color: 0x24272b, roughness: .55, metalness: .3, clearcoat: .5, clearcoatRoughness: .3, studio: .7 }));
   add(keys, slab(.09, 1.36, .02, .19, .01, 2), steel, W / 2 - .11, .94, .145); add(keys, slab(.05, .3, .01, .2, .006, 1), dark, W / 2 - .165, .94, .15);
+  for (const o of keys.children) if (!volume.has(o)) o.userData.part = 'powerKey';
   return keys;
 }
