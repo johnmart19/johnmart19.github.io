@@ -223,6 +223,12 @@ function buildPhone(env, art) {
   parts.macro = lens('macro',.27,.48);
   parts.wide = lens('wide',.699,.26);
   // microphone behind a round mesh
+  // The inner face: black print with clear openings, sized from a photo. Only worth drawing when the glass is shown alone.
+  const inner = cam.userData.inner = new Group(); inner.visible = false; cam.add(inner);
+  { const clear = physical({ color: 0x35505f, roughness: .08, clearcoat: 1, envMapIntensity: 1.1 }), rim = standard({ color: 0x15171b, roughness: .5, metalness: .4 });
+    const pane = (shape, edge, x, y) => { const a = add(inner, new ShapeGeometry(edge, 40), rim, x, y, -.0265), b = add(inner, new ShapeGeometry(shape, 40), clear, x, y, -.028); a.rotation.y = b.rotation.y = Math.PI; };
+    for (const [name, d] of [['main', .95], ['macro', .58], ['wide', .84], ['mic', .2]]) pane(rounded(d, d, d / 2), rounded(d + .1, d + .1, d / 2 + .05), ...axis(name));
+    pane(rounded(.24, .56, .12), rounded(.34, .66, .17), ...axis('flash')); }
   const mic = new Group(); mic.position.set(...axis('mic'), .151); cam.add(mic);
   add(mic, new CircleGeometry(.262, 64), gloss(canvasTexture(384, 384, (c, w) => { const m = w / 2; c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, w, w); const l = c.createLinearGradient(0, 0, w, w); l.addColorStop(0, '#34363a'); l.addColorStop(1, '#0a0b0c'); c.fillStyle = l; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(m, m, m * .94, 0, 7); c.fill(); c.strokeStyle = '#26282c'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, m * .6, 0, 7); c.stroke(); c.save(); c.beginPath(); c.arc(m, m, m * .52, 0, 7); c.clip(); c.fillStyle = '#85888d'; c.fillRect(0, 0, w, w); c.fillStyle = '#050506'; for (let i = 0; i < 24; i++) for (let j = 0; j < 27; j++) { c.beginPath(); c.arc(i * 17 + (j % 2) * 8.5, j * 15, 6.6, 0, 7); c.fill(); } c.restore(); }), .2), 0, 0, .002);
 

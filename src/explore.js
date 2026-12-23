@@ -42,7 +42,7 @@ export async function start(root, base) {
     const s = (a, b) => smooth(open, a, b), put = (n, k) => { const [x, y, z] = layout.layers[n]; parts[n].position.set(k * x, k * y, k * z); };
     put('front', s(0, .9)); put('frame', s(.08, .92)); put('inside', s(.2, 1)); put('cover', s(.12, 1)); put('back', s(0, .8));
     parts.keys.position.x = s(.45, 1) * 1.15; parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5; parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); phone.updateMatrixWorld(true);
+    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); parts.liner.visible = open > .002; phone.updateMatrixWorld(true);
   };
   const show = test => { const flat = test('volumeFlat') === 'flat'; volumeFlat.visible = flat; for (const [m, p] of meshes) m.visible = p === 'volumeFlat' ? flat : flat ? false : !!test(p); };
 
@@ -80,10 +80,10 @@ export async function start(root, base) {
 
   const clear = () => { for (const g of [marks, solo]) for (const o of [...g.children]) { o.traverse(m => { m.geometry?.dispose(); if (m.material?.map && g === solo) m.material.map.dispose(); }); g.remove(o); } anchors.length = 0; for (const s of sizes) s.hidden = true; };
 
-  const DARK = new Set(['maincable', 'displaycable', 'volumecable', 'coax', 'speaker']);   // black on black needs more light
+  const DARK = new Set(['maincable', 'displaycable', 'volumecable', 'coax', 'speaker', 'graphite']);   // black on black needs more light
   function draw() {
     const { view, id, ref } = state, entry = id && data.entries[id], refs = ref ? [ref] : entry?.refs ?? [];
-    clear(); phone.visible = true; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
+    clear(); phone.visible = true; parts.cam.userData.inner.visible = view === 'alone' && id === 'cameraglass'; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
     if (view === 'phone') { spread(state.open); show(p => p !== 'volumeFlat'); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
     else if (view === 'board') {
       spread(1); show(p => p === 'board');
