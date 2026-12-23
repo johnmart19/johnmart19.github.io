@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="description" content="Tools for decompiling Android apps, Xiaomi firmware and thermal configs, and AI agents for large code bases. With commands to copy.">
+  <title>Tools I use · johnmart19</title>
+  <link rel="canonical" href="https://johnmart19.github.io/tools/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://johnmart19.github.io/tools/">
+  <meta property="og:title" content="Tools I use · johnmart19">
+  <meta property="og:description" content="Tools for decompiling Android apps, Xiaomi firmware and thermal configs, and AI agents for large code bases. With commands to copy.">
+  <meta property="og:image" content="https://johnmart19.github.io/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="johnmart19. Android. From source to silicon.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151922'/%3E%3Cpath d='m22 21-11 11 11 11m20-22 11 11-11 11m-5-26L27 47' fill='none' stroke='%23ff858b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../site.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top shell">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14.5 5 9.5 19"/></svg>
+      johnmart19
+    </a>
+    <nav aria-label="Main"><a href="../#f3">POCO F3</a><a href="../#build">Build</a><a href="../#projects">Projects</a><a href="./" aria-current="page">Tools</a></nav>
+  </header>
+
+  <main id="content" class="shell">
+    <h1 class="page">Tools I use</h1>
+    <p class="lead">For taking Android apart, working with Xiaomi firmware, and getting AI agents through very large code bases.</p>
+    <div class="filter" hidden><label for="q">Find a tool</label><input id="q" type="search" placeholder="thermal, apk, kernel…" autocomplete="off"><span id="count" role="status"></span></div>
+    <section class="group" id="decompile">
+      <h2>Take apps apart</h2>
+      <div class="list">
+        <article class="tool"><div><h3><a href="https://github.com/skylot/jadx">JADX</a></h3><p>Turns an APK back into readable Java. Start here for most Android apps.</p></div><div class="code"><pre><code>jadx -d out app.apk</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/iBotPeaches/Apktool">Apktool</a></h3><p>Unpacks resources and smali, and can build the APK again after you change it.</p></div><div class="code"><pre><code>apktool d app.apk -o app
+apktool b app -o changed.apk</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/NationalSecurityAgency/ghidra">Ghidra</a></h3><p>Decompiles native libraries and vendor binaries to C. Also runs without its window.</p></div><div class="code"><pre><code>support/analyzeHeadless ~/ghidra vendor -import libfoo.so</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/aicodeking/leanrea">leanrea</a></h3><p>One small skill that teaches an AI agent to use the tools above directly. My first pick for agents.</p></div><div class="code"><pre><code>npx skills add aicodeking/leanrea</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/morluto/rea">REA</a></h3><p>The larger original: reverse engineering for agents through MCP. It uses a lot more tokens.</p></div><div class="code"><pre><code>npx rea-agents setup</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+      </div>
+    </section>
+    <section class="group" id="xiaomi">
+      <h2>Xiaomi and Qualcomm</h2>
+      <div class="list">
+        <article class="tool"><div><h3><a href="https://github.com/johnmart19/DumprX">DumprX</a></h3><p>Unpacks stock firmware from a file or a link. My fork adds setup on Ubuntu 26.04.</p></div><div class="code"><pre><code>./setup.sh
+./dumper.sh &#x27;firmware.zip&#x27;</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/PocoF3Releases/references_code">references_code</a></h3><p>Xiaomi sources and older Qualcomm code for SM8250, with a ready search index.</p></div><div class="code"><pre><code>python3 tools/repoindex workspace impl setParameters --limit 5</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/adithya2306/mi-thermal-crypt">mi-thermal-crypt</a></h3><p>Decrypts the thermal configs of mi_thermald, and encrypts them again after editing. Written in C.</p></div><div class="code"><pre><code>mi-thermal-crypt -i thermal-normal.conf -o plain.conf
+mi-thermal-crypt -e -i plain.conf -o thermal-normal.conf</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/aufarakha/mi-thermal-py-crypt">mi-thermal-py-crypt</a></h3><p>The same in Python. Handy in Termux on the phone.</p></div><div class="code"><pre><code>python3 thermal-crypt.py -i thermal-normal.conf -o plain.conf</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/PocoF3Releases">POCO F3 sources</a></h3><p>Device trees, kernel, camera and recovery that I maintain.</p></div></article>
+      </div>
+    </section>
+    <section class="group" id="agents">
+      <h2>AI agents for code</h2>
+      <div class="list">
+        <article class="tool"><div><h3><a href="https://github.com/PocoF3Releases/Agents.md">Agents.md</a></h3><p>How I give agents context on a big Android project: rules, current state and notes per topic.</p></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/johnmart19/repoindex">repoindex</a></h3><p>My search index for huge C++ trees, so an agent finds code without reading everything.</p></div><div class="code"><pre><code>python3 repoindex workspace files &#x27;*AudioFlinger*&#x27;</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/UtsavBalar1231/kernel-development-skills">Kernel Field Guide</a></h3><p>A kernel development skill by Utsav Balar. I use it as a second check on kernel changes.</p></div><div class="code"><pre><code>npx skills add UtsavBalar1231/kernel-development-skills</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article class="tool"><div><h3><a href="https://context7.com/">Context7</a></h3><p>Gives agents current documentation for the library version you use.</p></div></article>
+        <article class="tool"><div><h3><a href="https://www.coderabbit.ai/">CodeRabbit</a></h3><p>Automatic reviews on pull requests.</p></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/microsoft/TokenEconomizer">TokenEconomizer</a></h3><p>From Microsoft. Learns from past sessions in a repository to make the next ones cheaper.</p></div></article>
+      </div>
+    </section>
+    <section class="group" id="media">
+      <h2>3D and video</h2>
+      <div class="list">
+        <article class="tool"><div><h3><a href="https://loopcut.org/">Loopcut</a></h3><p>An AI agent for Blender. It shows the Python before running it.</p></div></article>
+        <article class="tool"><div><h3><a href="https://github.com/yihui-dev/awesome-opus5-5-videos">Opus 5.5 videos</a></h3><p>Example videos with the prompts behind them. The page also advertises a paid skill pack.</p></div></article>
+      </div>
+    </section>
+    <p class="none" hidden>Nothing here matches. Try a shorter word.</p>
+  </main>
+
+  <footer class="shell foot">
+    <span>Ivan Martynov · Kyiv, Ukraine</span>
+    <nav aria-label="Social">
+      <a href="https://github.com/johnmart19">GitHub</a>
+      <a href="https://t.me/johnmart19">Telegram</a>
+      <a href="https://t.me/PocoF3_Updates">POCO F3 group</a>
+    </nav>
+  </footer>
+</body>
+</html>
