@@ -198,7 +198,7 @@ body { overflow-x: clip; }
 .lab { width: min(100% - 48px, 1240px); margin-inline: auto; }
 .lab h2 { font-size: 27px; } .lab h3 { font-size: 15px; letter-spacing: 0; color: var(--muted); margin: 24px 0 8px; }
 .about article + article { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--rule); }
-.about h1 { font-size: clamp(30px, 3.4vw, 38px); letter-spacing: -.04em; } .about p { margin-top: 12px; color: #c4cddb; font-size: 16px; }
+.about .big { font-size: clamp(30px, 3.4vw, 38px); letter-spacing: -.04em; } .about p { margin-top: 12px; color: #c4cddb; font-size: 16px; }
 .about .kind { margin: 0 0 6px; color: var(--coral); font-size: 14px; font-weight: 600; } .about .short { margin-top: 4px; color: var(--muted); } .about .note { color: var(--muted); font-size: 14px; }
 .about dl { margin: 18px 0 0; } .about dl div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 14px; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.45; } .about dt { color: var(--muted); } .about dd { margin: 0; }
 .refs { display: flex; flex-wrap: wrap; gap: 6px; } .refs a { padding: 5px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); color: var(--ink); font-size: 14px; line-height: 1.4; text-decoration: none; transition: border-color .2s var(--tint), border-radius .38s var(--fast); }
