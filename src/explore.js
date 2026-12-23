@@ -2,7 +2,7 @@
 import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, Spherical, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
-import { again, buildPhone, studio } from './scene.js';
+import { again, buildPhone, feed, studio } from './scene.js';
 import { home, layout } from './tune.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -230,5 +230,5 @@ export async function start(root, base) {
   };
   new ResizeObserver(() => { resize(); }).observe(stage); resize();
   camera.position.set(-22, 8, -40); controls.target.set(-3, 0, 0);
-  await renderer.compileAsync(scene, camera); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1200 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
+  await feed(renderer, scene); await renderer.compileAsync(scene, camera); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1200 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
 }

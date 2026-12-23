@@ -48,7 +48,9 @@ const slab = (w, h, r, depth, bevel, segments = 5, hole, scoop) => {
 };
 const canvasTexture = (w, h, draw) => {
   const c = document.createElement('canvas'), small = innerWidth < 860 && Math.max(w, h) > 700 ? .5 : 1; c.width = Math.round(w * small); c.height = Math.round(h * small);
-  const x = c.getContext('2d'); x.scale(small, small); draw(x, w, h);
+  // Painted by the processor: with thousands of specks, Chrome's painting on the graphics chip makes the Adreno 650 driver
+  // send a broken command list ("CP opcode error") and reset.
+  const x = c.getContext('2d', { willReadFrequently: true }); x.scale(small, small); draw(x, w, h);
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
   return t;
 };
@@ -284,6 +286,15 @@ const LABELS = { main: { 2: ['main', 'macro', 'mic', 'wide'], 4: ['soc', 'batter
 const place = () => { for (const mode in POSES) POSES[mode].forEach((p, i) => { const [x, y, d, ...r] = layout.views[mode][i]; Object.assign(p, { x, y, d, r }); }); };
 place();
 
+// Send the pictures to the graphics chip a few at a time, so no single frame has to wait for all of them.
+export const feed = async (renderer, root, portion = 1.6e6) => {
+  const seen = new Set(); let sent = 0;
+  root.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && v.image && !v.isRenderTargetTexture && v.mapping !== 306) seen.add(v); });
+  for (const t of seen) {
+    renderer.initTexture(t); sent += (t.image.width ?? 0) * (t.image.height ?? 0);
+    if (sent > portion) { sent = 0; await new Promise(done => { const late = setTimeout(done, 120); requestAnimationFrame(() => { clearTimeout(late); done(); }); }); }
+  }
+};
 export async function start(stage, chapters, base) {
   const canvas = stage.querySelector('canvas'), mode = stage.dataset.scene, poses = POSES[mode];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -475,7 +486,7 @@ export async function start(stage, chapters, base) {
   running = true; draw(0, 0); document.documentElement.classList.add('ready'); run();
   const shown = opening.map(x => x.visible); for (const x of opening) x.visible = true;
   bars.material.opacity = 1; const rest = renderer.compileAsync(scene, camera); opening.forEach((x, n) => { x.visible = shown[n]; });
-  await rest;
+  await rest; await feed(renderer, scene);
   if (mode === 'main') nextPose = 1;
   if (EDIT && location.pathname === '/edit') edit = (await import('./edit.js')).open({ scene, camera, parts, points, layout, tuned, place, poses, mode, chapters, stage });
 }
