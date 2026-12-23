@@ -856,7 +856,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   underSpeaker([[171,349],[379,349],[394,374],[408,374],[408,461],[359,461],
     [333,489],[187,489],[172,467]],tin,-.089,.024);
   underSpeaker(box(701,369,738,471),steel,-.086,.02);
-  for(const y of [406,428]) underSpeaker(box(406,y,433,y+17),gold,-.1,.035);
+  for(const y of [418,434]) underSpeaker(box(396,y,433,y+13),gold,-.1,.035);   // they press on the two springs of the charging board
 
 
   // On the turned-over module the metal can sits on the left and a
@@ -888,6 +888,10 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const center = new Vector3(), tangent = new Vector3(), radial = new Vector3();
   const u = new Vector3(), v = new Vector3();
   let previousX, previousK;
+  // Open, dashed lines show which spring of the charging board each speaker pad belongs to.
+  const dashes = 16, leads = new InstancedMesh(new BoxGeometry(1, .016, .016), standard({ color: 0xe2b85c, roughness: .4, metalness: .6 }), dashes * 2), ends = [[79, 424.5], [131, 440.5]].map(([a, b]) => [new Vector3(...port(235, a), .16), new Vector3(speak(410, b)[0], speak(410, b)[1] - cy, -.11)]);
+  leads.frustumCulled = false; leads.raycast = () => {}; leads.userData.part = 'speakerLeads'; inside.add(leads);
+  const dash = new Object3D(), from = new Vector3(), to = new Vector3(), xAxis = new Vector3(1, 0, 0);
   function poseSpeaker(k) {
     const dx = inside.position.x-cover.position.x;
     if(previousK===k && previousX===dx) return;
@@ -901,6 +905,12 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     end.x+=dx;
     end.y+=cover.position.y-inside.position.y;
     end.z+=(inside.position.z-cover.position.z)/inside.scale.z;
+    ends.forEach(([a, b], n) => {
+      to.copy(b).applyMatrix4(hinge.matrix); to.x += dx; to.y += cover.position.y - inside.position.y; to.z += (inside.position.z - cover.position.z) / inside.scale.z;
+      from.copy(a); const length = to.distanceTo(from); dash.quaternion.setFromUnitVectors(xAxis, u.subVectors(to, from).normalize());
+      for (let i = 0; i < dashes; i++) { dash.position.lerpVectors(from, to, (i + .5) / dashes); dash.scale.set(k > .02 ? length / dashes * .55 : 0, 1, 1); dash.updateMatrix(); leads.setMatrixAt(n * dashes + i, dash.matrix); }
+    });
+    leads.visible = k > .02; leads.instanceMatrix.needsUpdate = true;
     const p=route.points, bow=k*(2.15-.17*dx);
     p[2].set(3.5+.24*dx,3.0,.19+.24*(end.z-.19));
     p[3].set(3.57+.72*dx+bow,.5*(end.y+3),.19+.76*(end.z-.19));
