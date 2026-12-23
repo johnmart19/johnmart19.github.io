@@ -94,7 +94,7 @@ export async function start(root, base) {
         fly(parts.inside.localToWorld(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)), new Vector3(-.12 * n, -.3, n), d); }
       } else lookAtBoard();
     } else if (entry?.parts) { spread(1); if (entry.parts.includes('coaxBlack')) { poseSpeaker(0); phone.updateMatrixWorld(true); } show(p => entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, width < 700 ? .66 : .78); }
-    else if (ref && !component(ref) && !place(ref)) { spread(1); show(p => p === 'antennaBoard'); const box = new Box3(); for (const [m, p] of meshes) if (p === 'antennaBoard') box.expandByObject(m); fit(box, BACK, .78); }
+    else if (ref && !component(ref) && !place(ref)) { spread(1); show(p => p === 'antennaBoard'); const box = new Box3(); for (const [m, p] of meshes) if (p === 'antennaBoard') box.expandByObject(m); fit(box, /^J760[123]$/.test(ref) ? new Vector3(.4, .1, 1) : BACK, width < 700 ? .66 : .78); }
     else if (refs.length) {
       phone.visible = false; const one = component(refs[0]), p = place(refs[0]) ?? data.sizes[refs[0]]; if (one) {
         const k = 3 / Math.max(p.w, p.h); one.scale.setScalar(k); solo.add(one); const w = p.w * k / 2, h = p.h * k / 2, g = .32, e = .12;
@@ -144,13 +144,14 @@ export async function start(root, base) {
     const only = state.view === 'alone'; if (only && !phone.visible) return null;
     const b = canvas.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(mouse, camera);
     const h = ray.intersectObjects(meshes.filter(([m]) => m.visible && m.material.blending === 1).map(([m]) => m), false)[0]; if (!h) return null;
+    const unit = height / 2 / Math.tan(camera.fov * Math.PI / 360) / camera.position.distanceTo(h.point), slack = state.view === 'phone' ? 0 : (e.pointerType === 'touch' ? 16 : 5) / unit;
     const part = owner(h.object);
-    if (part === 'board') { parts.inside.worldToLocal(local.copy(h.point)); const side = ray.ray.direction.dot(new Vector3(0, 0, 1).transformDirection(parts.inside.matrixWorld)) < 0 ? 1 : -1, unit = height / 2 / Math.tan(camera.fov * Math.PI / 360) / camera.position.distanceTo(h.point), ref = hit(local.x, local.y, side, state.view === 'phone' ? 0 : (e.pointerType === 'touch' ? 16 : 5) / unit); if (ref) {
+    if (part === 'board') { parts.inside.worldToLocal(local.copy(h.point)); const side = ray.ray.direction.dot(new Vector3(0, 0, 1).transformDirection(parts.inside.matrixWorld)) < 0 ? 1 : -1, ref = hit(local.x, local.y, side, slack); if (ref) {
       // On the whole phone a small part only counts once it is big enough to aim at.
       const p = place(ref), px = Math.min(p.w, p.h) * unit;
       if (state.view !== 'phone' || data.refs[ref] || px > 9) return ref;
     } }
-    if (part === 'antennaBoard') { parts.seat.worldToLocal(local.copy(h.point)); const ref = only && local.z > .05 ? hitAntenna(local.x, local.y) : null; if (ref) return ref; }
+    if (part === 'antennaBoard') { parts.seat.worldToLocal(local.copy(h.point)); const ref = only ? hitAntenna(local.x, local.y, local.z > .05 ? 1 : -1, slack) : null; if (ref) return ref; }
     return only ? null : data.parts[part];
   };
   const label = key => data.entries[key]?.title ?? (data.refs[key] ? `${data.entries[data.refs[key]].title} · ${key}` : data.small[key] ? `${KIND[data.small[key][0]]} ${key}${data.small[key][1] ? ' · ' + data.small[key][1] : ''}` : `${data.other[key]?.[0] ?? ''} ${key}`);

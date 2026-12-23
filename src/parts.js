@@ -1,4 +1,4 @@
-import { antenna, antennaBoard, bottom as rearFace, bottomFrames, bottomMarks, bracket, clip, empty, fiducials, legend, names, nut, spareParts, spotsOnly, profile, screwHoles, top as displayFace, topFrames, topMarks } from './alioth.js';
+import { antenna, antennaBack, antennaBoard, bottom as rearFace, bottomFrames, bottomMarks, bracket, clip, empty, fiducials, legend, names, nut, spareParts, spotsOnly, profile, screwHoles, top as displayFace, topFrames, topMarks } from './alioth.js';
 import { tune } from './tune.js';
 // The inside of the POCO F3, drawn from measurements of teardown photos.
 // Positions are given in pixels of three straight-on photos and converted to units of 10 mm.
@@ -89,9 +89,10 @@ const solid = (points, map, depth, bevel = .02, holes = []) => {
   return g.translate(0, 0, bevel);
 };
 // Lay a drawing made in photo pixels over a part.
-const wrap = (g, map, [x0, y0, x1, y1]) => {
-  const [l, t] = map(x0, y0), [r, b] = map(x1, y1), p = g.attributes.position, u = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) - l) / (r - l), (p.getY(i) - b) / (t - b));
+// `blank` is a plain spot of the drawing for the far face, so no print shows through in mirror writing.
+const wrap = (g, map, [x0, y0, x1, y1], blank) => {
+  const [l, t] = map(x0, y0), [r, b] = map(x1, y1), p = g.attributes.position, u = g.attributes.uv, q = blank && map(...blank), n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) { const far = q && n.getZ(i) < -.5; u.setXY(i, ((far ? q[0] : p.getX(i)) - l) / (r - l), ((far ? q[1] : p.getY(i)) - b) / (t - b)); }
   return g;
 };
 
@@ -496,7 +497,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     c.strokeStyle = '#e8ebef'; c.lineWidth = 1; c.strokeRect(114, 184, 6, 106); c.beginPath(); c.moveTo(108, 184); c.lineTo(117, 168); c.lineTo(126, 184); c.closePath(); c.fillStyle = '#15171b'; c.fill(); c.stroke();
     c.fillStyle = '#30343b'; c.fillRect(98, 494, 48, 8); c.fillRect(98, 507, 48, 2);
   });
-  add(cover, wrap(solid([[97,36],[151,36],[151,94],[156,137],[156,408],[145,465],[145,535],[138,545],[94,545],[100,530],[100,395],[97,384]], loose, .03, .006), loose, R), standard({ map: ribbon, roughness: .4, metalness: .3 }), 0, 0, -.12);
+  add(cover, wrap(solid([[97,36],[151,36],[151,94],[156,137],[156,408],[145,465],[145,535],[138,545],[94,545],[100,530],[100,395],[97,384]], loose, .03, .006), loose, R, [90, 300]), standard({ map: ribbon, roughness: .4, metalness: .3 }), 0, 0, -.12);
   add(cover, solid(box(97, 22, 153, 38), loose, .09, .012), steel, 0, 0, -.15); add(cover, solid(box(90, 543, 140, 568), loose, .09, .012), steel, 0, 0, -.15);
 
   tag('mainCable');
@@ -534,7 +535,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     text(c,'MCHMK40–5G',715,226,18,'#d8be91',600,Math.PI/2);
     text(c,'CY2106C',689,241,19,'#d8be91',600,Math.PI/2);
   });
-  add(inside,wrap(solid(border,port,.1,.005,eyes.map(p=>drill(...p))),port,L),
+  add(inside,wrap(solid(border,port,.1,.005,eyes.map(p=>drill(...p))),port,L,[420,250]),
     standard({map:small,roughness:.52,metalness:.3}));
   const block = (x,y,w,h,z,d,material) =>
     add(inside,new BoxGeometry(w*.36/109.7,h*.37/109.7,d),material,...port(x,y),z+d/2);
@@ -640,11 +641,14 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   }
   tag('usbBoard');
   // The small antenna board at the lower left, drawn beside the motherboard on the same page.
-  let onAntenna;
+  let onAntenna; const farSide = (x,y) => onAntenna(595.275-x,y+1.931);
   { const [ax,ay]=lower(132,617), [cx,cy]=[116.55,372.65], small=onAntenna=(x,y)=>[ax+(x-cx)*pitch,ay-(y-cy)*pitch], holes=[[111.15,317.6],[121.1,422.6]];
     add(seat,solid(antennaBoard[0],small,.1,.006,holes.map(([x,y])=>bore(x,y,6.1))),standard({color:0x1b1d20,roughness:.55,metalness:.25}));
     for(const [x,y] of holes){ add(seat,new TorusGeometry(.083,.012,8,28),steel,...small(x,y),.1); add(seat,new CylinderGeometry(.05,.05,.02,20).rotateX(Math.PI/2),black,...small(x,y),.07); }
-    populate(seat,antenna,small,1,.1); }
+    populate(seat,antenna,small,1,.1);
+    // the side facing the screen, from the other page of the drawing
+    populate(seat,antennaBack,farSide,-1,0);
+    add(seat,new TorusGeometry(.115,.014,8,32),leaf,...farSide(471.6,421.4),-.004); }
   tag('antennaBoard');
   // The white coax stays on the charging board. The black wire below
   // is tethered to the loudspeaker and bows out as that module rolls over.
@@ -881,7 +885,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const at = (map, x, y, z) => [...map(x, y), z];
   // A single component, at its real size, lying at the origin.
   const component = ref => {
-    const row = [...rearFace, ...displayFace, ...antenna, ...spareParts].find(r => r[0] === ref), g = new Group(); if (!row) return null;
+    const row = [...rearFace, ...displayFace, ...antenna, ...antennaBack, ...spareParts].find(r => r[0] === ref), g = new Group(); if (!row) return null;
     const [, u, v, w, h] = row, front = rearFace.includes(row), turned = front ? 0 : 1, marks = (front ? bottomMarks : topMarks).filter(m => Math.abs(m[0] - u) < w / 2 + 1 && Math.abs(m[1] - v) < h / 2 + 1).map(m => [m[0] - u, m[1] - v, m[2], m[3]]);
     populate(g, [[ref, 0, 0, w, h, 0]], (x, y) => [(turned ? -x : x) * pitch, -y * pitch], 1, 0, [], marks); return g;
   };
@@ -889,7 +893,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const unused = spotsOnly.filter(r => !/^(SH|K)/.test(r[0]));
   // The smallest part under a point, or else the closest one within `slack`.
   const hit = (x, y, side, slack = 0) => { let best = null, size = 1e9, near = null, gap = slack; for (const [ref] of [...(side > 0 ? rearFace : displayFace), ...unused.filter(r => r[6] === side)]) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } const away = Math.hypot(Math.max(0, a - p.w / 2), Math.max(0, b - p.h / 2)); if (away < gap) { near = ref; gap = away; } } return best ?? near; };
-  const hitAntenna = (x, y) => antenna.find(([, u, v, w, h]) => { const [a, b] = onAntenna(u, v); return Math.abs(x - a) < w * pitch / 2 + .012 && Math.abs(y - b) < h * pitch / 2 + .012; })?.[0] ?? null;
+  const hitAntenna = (x, y, side, slack = 0) => { let near = null, gap = slack + .012; for (const [ref, u, v, w, h] of side > 0 ? antenna : antennaBack) { const [a, b] = (side > 0 ? onAntenna : farSide)(u, v), away = Math.hypot(Math.max(0, Math.abs(x - a) - w * pitch / 2), Math.max(0, Math.abs(y - b) - h * pitch / 2)); if (away < gap) { near = ref; gap = away; } } return near; };
   return { tray, poseSpeaker, component, place, hit, hitAntenna, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
 }
 
