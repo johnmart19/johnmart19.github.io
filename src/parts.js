@@ -3,7 +3,7 @@ import { tune } from './tune.js';
 // The inside of the POCO F3, drawn from measurements of teardown photos.
 // Positions are given in pixels of three straight-on photos and converted to units of 10 mm.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, PlaneGeometry, TubeGeometry, Vector3, BoxGeometry, DoubleSide, LatheGeometry, MeshStandardMaterial, Vector2, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, RepeatWrapping, Shape, TorusGeometry } from 'three';
+import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, PlaneGeometry, TubeGeometry, Vector3, BoxGeometry, DoubleSide, BackSide, FrontSide, LatheGeometry, MeshStandardMaterial, Vector2, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, RepeatWrapping, Shape, TorusGeometry } from 'three';
 
 const board = (x, y) => [(x - 481) / 108.9, 8.185 - (y - 186) / 108.9];   // motherboard, upper half
 const lower = (x, y) => [(x - 491) / 109.7, -8.185 + (778 - y) / 109.7];  // charging board, lower end
@@ -199,7 +199,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
         }
       }
     }
-    hardware(layer,new BoxGeometry(1,1,1),boxes); hardware(layer,new CylinderGeometry(.5,.5,1,12).rotateX(Math.PI/2),dots);
+    hardware(layer,new BoxGeometry(1,1,1),boxes); hardware(layer,new CylinderGeometry(.5,.5,1,28).rotateX(Math.PI/2),dots);
     if(caps.length) label(layer,caps,marks.map(([u,v,size,kind])=>[...map(u,v),size*pitch,kind]),sign);
   }
   // Print the part numbers and pin 1 marks: one texture, one mesh.
@@ -309,8 +309,10 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(inside,solid(flange,board,.017,.003,[[570,322],[598,311],[626,311],[651,322]]
     .map(([x,y])=>bore(x,y,5))),steel,0,0,.245);
   // Two steel ears with green screws hold it to the frame, underneath the motherboard.
+  const loose0 = inside.children.length;
   for (const [x,y] of [[556.4,358],[698,344]]) add(inside,solid(bore(x,y,15),board,.02,.004,[bore(x,y,7)]),steel,0,0,-.09);
   screws(inside,[[556.4,358,jade],[698,344,jade]],board,-.045,.1);
+  for (const o of inside.children.slice(loose0)) o.userData.part = 'earScrews';
   add(inside,solid(box(550,233,672,324),board,.025,.008),steel,0,0,-.069);
   for(const x of [557,612]) for(const y of [239,280])
     add(inside,solid(box(x,y,x+49,y+36),board,.012,.004),black,0,0,-.08);
@@ -369,7 +371,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
       p.setXYZ(i*2+1,at.x-dy*w,at.y+dx*w,at.z);
     }
     g.computeVertexNormals();
-    add(inside,g,standard({map, roughness:.46, metalness:.24, side:DoubleSide}));
+    const up = g.attributes.normal.getZ(N) > 0;
+    add(inside,g,standard({map, roughness:.46, metalness:.24, side:up ? FrontSide : BackSide}));
+    add(inside,g.clone(),standard({color:0x7d4420, roughness:.5, metalness:.24, side:up ? BackSide : FrontSide}));
   };
   // Rear modules from user2/11. The main and ultrawide cans have folded
   // corners, while the macro has a black moulded shell and a smaller pupil.
@@ -412,7 +416,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   camera('wide',.84,.14,.39,['F5S07D','R1331'],[167,611],-1); tag('cameraWide');
   cable(board(486,262),[0,-1],.4,.54,[479,355],[.72,.28],['R1305']);
   // selfie camera: its lens looks towards the display
-  { const [a, b] = board(486, 262), g = new Group(); g.position.set(a, b, -.04); g.rotation.y = Math.PI; inside.add(tune('selfie', g)); add(g, new CylinderGeometry(.36, .4, .1, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), black); add(g, new CylinderGeometry(.22, .25, .14, 40).rotateX(Math.PI / 2), standard({ color: 0x0b0c0f, roughness: .3, metalness: .4 }), 0, 0, .06); add(g, new CircleGeometry(.09, 24), physical({ color: 0x0a1522, roughness: .05, clearcoat: 1 }), 0, 0, .132); printed(g, .53, .16, 0, -.55, .02, (c, W, H) => {
+  { const [a, b] = board(486, 262), g = new Group(); g.position.set(a, b, -.04); g.rotation.y = Math.PI; inside.add(tune('selfie', g)); add(g, new CylinderGeometry(.36, .4, .1, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), black); add(g, new CylinderGeometry(.22, .25, .14, 40).rotateX(Math.PI / 2), standard({ color: 0x0b0c0f, roughness: .3, metalness: .4 }), 0, 0, .06); add(g, new CircleGeometry(.09, 24), physical({ color: 0x0a1522, roughness: .05, clearcoat: 1 }), 0, 0, .132); add(g, new BoxGeometry(.54, .17, .012), standard({ color: 0x422b1c, roughness: .6 }), 0, -.55, .008); printed(g, .53, .16, 0, -.55, .02, (c, W, H) => {
       c.fillStyle='#422b1c'; c.fillRect(0,0,W,H);
       c.textAlign='center'; text(c,'A20S11N', W/2, H*.75, H*.7,'#f3e6d2',700);
     }); }
@@ -652,7 +656,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const jack = rear(523.75,546.07);
   // Folded metal plugs on the round sockets: J0300 takes the white cable, J0301 the black one.
   for(const [p,turn] of [[white[0],0],[white.at(-1),.24],[jack,.62]]) {
-    const plug=new Group(); plug.position.set(...p,.17); plug.rotation.z=turn; inside.add(plug);
+    const plug=new Group(); if (p === jack) plug.userData.part = 'coaxBlack'; plug.position.set(...p,.17); plug.rotation.z=turn; inside.add(plug);
     add(plug,new CylinderGeometry(.092,.092,.05,24).rotateX(Math.PI/2),leaf,0,0,.03);
     add(plug,new BoxGeometry(.13,.15,.045),leaf,0,-.11,.03); add(plug,new BoxGeometry(.1,.08,.06),leaf,0,-.215,.03);
   }
@@ -671,8 +675,13 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     const tail = new PlaneGeometry(1, 1, 1, side.length - 1), p = tail.attributes.position;
     side.forEach(([y, z], i) => { p.setXYZ(i * 2, x0, y, z); p.setXYZ(i * 2 + 1, x1, y, z); }); tail.computeVertexNormals(); add(g, tail, amber);
     const top = py - .34, low = top - .13, left = -3.43, right = -3.3;
-    add(g, solid([[x1, top], [x1, low], [right, low], [right, 1.98], [right - .07, 1.9], [right - .07, 1.62], [left - .07, 1.62], [left - .07, 1.94], [left, 2.02], [left, top]], at, .016, .003), amber, 0, 0, .035);
-    add(g, solid(box(-3.1, low + .035, -2.72, top - .035), at, .006, .001), pale, 0, 0, .05); add(g, solid(box(left + .03, 2.2, right - .03, 2.6), at, .006, .001), pale, 0, 0, .05); }
+    add(g, solid([[x1, top], [x1, low], [right, low], [right, 1.98], [right - .07, 1.9], [right - .07, 1.42], [left - .07, 1.42], [left - .07, 1.94], [left, 2.02], [left, top]], at, .016, .003), amber, 0, 0, .035);
+    add(g, solid(box(-3.1, low + .035, -2.72, top - .035), at, .006, .001), pale, 0, 0, .05); add(g, solid(box(left + .03, 2.2, right - .03, 2.6), at, .006, .001), pale, 0, 0, .05);
+    // the end that sits behind the key: sensor contacts on a steel plate, with the round switch dome
+    add(g, solid(box(left - .085, .42, right - .055, 1.5), at, .022, .008), standard({ color: 0xa79f8e, roughness: .5, metalness: .8, studio: .5 }), 0, 0, .03);
+    add(g, solid(box(left - .06, .5, right - .08, 1.36), at, .012, .004), standard({ color: 0x15171b, roughness: .55 }), 0, 0, .053);
+    add(g, new CylinderGeometry(.043, .046, .014, 28).rotateX(Math.PI / 2), leaf, (left + right) / 2 - .07, .93, .07);
+    for (let i = 0; i < 4; i++) for (const y of [.6, 1.26]) add(g, new BoxGeometry(.016, .05, .006), leaf, left - .046 + i * .029, y, .067); }
   tag('powerCable');
   // Volume flex, glued to the frame. The board lies over its gold pads and touches them with springs (J6101).
   { const edge = -3.52, V = (x, y) => [edge + (480 - y) / 243 * .5, 3.4 - (x - 332) / 243];
@@ -736,9 +745,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(cover, wrap(solid([[150, 140], [360, 138], [450, 118], [552, 118], [552, 146], [700, 146], [716, 128], [800, 134], [858, 142], [888, 190], [888, 600], [862, 628], [460, 628], [366, 622], [150, 622], [136, 600], [136, 180]], lid, .12, .015, holes), lid, C), standard({ map: plastic, roughness: .56, metalness: .15, bumpMap: grain, bumpScale: .6 }), 0, 0, 0);
   tag('cover');
   // Metal microphone contact and the flash carrier with its separate sensor.
-  add(cover,solid([[294,350],[312,346],[344,350],[344,418],[294,418]],lid,.055,.009),steel,0,0,.116);
-  add(cover,new CylinderGeometry(.06,.06,.022,16).rotateX(Math.PI/2),gold,...optics.mic,.174);
-  add(cover,new CylinderGeometry(.035,.035,.025,16).rotateX(Math.PI/2),black,...optics.mic,.177);
+  add(cover,solid([[294,350],[312,346],[344,350],[344,418],[294,418]],lid,.055,.009),leaf,0,0,.116).userData.part = 'micContact';
+  add(cover,new CylinderGeometry(.06,.06,.022,24).rotateX(Math.PI/2),leaf,...optics.mic,.174).userData.part = 'micContact';
+  add(cover,new CylinderGeometry(.035,.035,.025,24).rotateX(Math.PI/2),barrel,...optics.mic,.177).userData.part = 'micContact';
   add(cover,solid(box(388,205,444,320),lid,.045,.011),steel,0,0,.12);
   add(cover,solid(box(396,213,436,273),lid,.024,.006),tin,0,0,.165);
   add(cover,solid(box(398,277,434,311),lid,.035,.006),black,0,0,.165);
@@ -820,8 +829,8 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const route = new CatmullRomCurve3([start,new Vector3(3.2,3.52,.19),
     new Vector3(),new Vector3(),new Vector3(),new Vector3(),end]);
   const segments = 48, sides = 6, cableMesh = new PlaneGeometry(1,1,sides,segments);
-  const wire = add(inside,cableMesh,standard({color:0x191c22,roughness:.42}));
-  wire.frustumCulled = false;
+  const wire = add(inside,cableMesh,standard({color:0x2a2e36,roughness:.42}));
+  wire.frustumCulled = false; wire.userData.part = 'coaxBlack';
   const pos = cableMesh.attributes.position, norms = cableMesh.attributes.normal;
   const center = new Vector3(), tangent = new Vector3(), radial = new Vector3();
   const u = new Vector3(), v = new Vector3();

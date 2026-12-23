@@ -1,5 +1,5 @@
 // The explorer on /inside/: the whole phone, both sides of the board, and every part on its own.
-import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, PerspectiveCamera, Raycaster, SRGBColorSpace, Scene, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
+import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
 import { buildPhone, studio } from './scene.js';
@@ -29,11 +29,11 @@ export async function start(root, base) {
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;
   scene.add(phone);
-  const light = new DirectionalLight(0xffffff, 1.7), rim = new DirectionalLight(0xffe4e0, .9); scene.add(light, light.target, rim, new AmbientLight(0xdfe6ff, .35));
+  const glow = new AmbientLight(0xdfe6ff, .35), light = new DirectionalLight(0xffffff, 1.7), rim = new DirectionalLight(0xffe4e0, .9); scene.add(light, light.target, rim, glow);
   const owner = o => { for (; o; o = o.parent) if (o.userData.part) return o.userData.part; };
   const meshes = []; phone.traverse(o => { if (o.isMesh) meshes.push([o, owner(o)]); });
 
-  const controls = new OrbitControls(camera, canvas); controls.enableDamping = !calm.matches; controls.dampingFactor = .09; controls.enablePan = false; controls.rotateSpeed = .75; controls.zoomSpeed = .8;
+  const controls = new OrbitControls(camera, canvas); controls.enableDamping = !calm.matches; controls.dampingFactor = .09; controls.zoomToCursor = true; controls.panSpeed = 1; controls.rotateSpeed = .75; controls.zoomSpeed = .8;
   let dirty = 3; const wake = () => { dirty = 3; }; controls.addEventListener('change', wake);
 
   // ---- taking the phone apart
@@ -56,16 +56,19 @@ export async function start(root, base) {
     c.forEach(([x, y], n) => { const [u, v] = c[(n + 1) % 4]; e.push([x, y, 0], [u, v, 0], [x, y, d], [u, v, d], [x, y, 0], [x, y, d]); });
     const l = lines(e, line); l.position.set(p.x, p.y, p.side > 0 ? .1 : -d); l.rotation.z = p.turn; return l;
   };
+  const wash = new MeshBasicMaterial({ color: 0xff6b73, transparent: true, opacity: .42, depthTest: false });
+  const tint = p => { const m = new Mesh(new PlaneGeometry(p.w + .03, p.h + .03), wash); m.position.set(p.x, p.y, p.side > 0 ? .22 : -.12); m.rotation.set(0, p.side > 0 ? 0 : Math.PI, p.side > 0 ? p.turn : -p.turn); m.renderOrder = 40; return m; };
   const sizes = [...root.querySelectorAll('.size')], anchors = [];
 
   // ---- camera flights: along an arc around the target, never through it
   let flight = null;
+  const area = { center: new Vector3(), r: 40 };   // how far the view may be moved from what is shown
   const fly = (target, direction, distance, ms = 900) => {
     const from = camera.position.clone().sub(controls.target), a = from.clone().normalize(), b = direction.clone().normalize();
     flight = { t: 0, ms: calm.matches ? 1 : ms, target0: controls.target.clone(), target: target.clone(), a, b, r0: from.length(), r1: distance, turn: a.angleTo(b), axis: a.clone().cross(b) };
     if (flight.axis.length() < 1e-4) flight.axis.set(0, 1, 0); flight.axis.normalize();
     if (Math.abs(flight.axis.y) < .5 && flight.turn > 2) flight.axis.set(0, 1, 0);
-    controls.enabled = false; wake();
+    area.center.copy(target); controls.enabled = false; wake();
   };
   const fit = (box, direction, fill = .8) => {
     const size = box.getSize(new Vector3()), center = box.getCenter(new Vector3()), t = Math.tan(camera.fov * Math.PI / 360), d = direction.clone().normalize(), flat = Math.hypot(d.x, d.z);
@@ -77,19 +80,20 @@ export async function start(root, base) {
 
   const clear = () => { for (const g of [marks, solo]) for (const o of [...g.children]) { o.traverse(m => { m.geometry?.dispose(); if (m.material?.map && g === solo) m.material.map.dispose(); }); g.remove(o); } anchors.length = 0; for (const s of sizes) s.hidden = true; };
 
+  const DARK = new Set(['maincable', 'displaycable', 'volumecable', 'coax', 'speaker']);   // black on black needs more light
   function draw() {
     const { view, id, ref } = state, entry = id && data.entries[id], refs = ref ? [ref] : entry?.refs ?? [];
-    clear(); phone.visible = true; root.dataset.view = view;
+    clear(); phone.visible = true; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
     if (view === 'phone') { spread(state.open); show(() => true); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
     else if (view === 'board') {
       spread(1); show(p => p === 'board');
-      const at = refs.map(place).filter(p => p && p.side === state.side); for (const p of at) marks.add(outline(p));
+      const at = refs.map(place).filter(p => p && p.side === state.side); for (const p of at) { marks.add(outline(p)); if (at.length > 1) marks.add(tint(p)); }
       if (at.length) {
         const x0 = Math.min(...at.map(p => p.x - p.w / 2)), x1 = Math.max(...at.map(p => p.x + p.w / 2)), y0 = Math.min(...at.map(p => p.y - p.h / 2)), y1 = Math.max(...at.map(p => p.y + p.h / 2)), n = state.side > 0 ? -1 : 1;
-        const span = Math.max((y1 - y0), (x1 - x0) / camera.aspect), d = clamp(span * 2.6, .55, 10.5) / 2 / Math.tan(camera.fov * Math.PI / 360);
-        fly(parts.inside.localToWorld(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)), new Vector3(-.12 * n, -.3, n), d);
+        const span = Math.max((y1 - y0), (x1 - x0) / camera.aspect); if (at.length > 1 && span > 1.7) lookAtBoard(); else { const d = clamp(span * 2.6, .55, 10.5) / 2 / Math.tan(camera.fov * Math.PI / 360);
+        fly(parts.inside.localToWorld(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)), new Vector3(-.12 * n, -.3, n), d); }
       } else lookAtBoard();
-    } else if (entry?.parts) { spread(1); show(p => entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, .78); }
+    } else if (entry?.parts) { spread(1); if (entry.parts.includes('coaxBlack')) { poseSpeaker(0); phone.updateMatrixWorld(true); } show(p => entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, width < 700 ? .66 : .78); }
     else if (ref && !component(ref) && !place(ref)) { spread(1); show(p => p === 'antennaBoard'); const box = new Box3(); for (const [m, p] of meshes) if (p === 'antennaBoard') box.expandByObject(m); fit(box, BACK, .78); }
     else if (refs.length) {
       phone.visible = false; const one = component(refs[0]), p = place(refs[0]) ?? data.sizes[refs[0]]; if (one) {
@@ -99,7 +103,9 @@ export async function start(root, base) {
         fit(new Box3(new Vector3(-w - .4, -h - .9, 0), new Vector3(w + .9, h + .3, .5)), new Vector3(.3, -.35, 1), .74);
       }
     }
-    for (const b of root.querySelectorAll('[data-view]')) { const [v, s] = b.dataset.view.split(':'); b.setAttribute('aria-pressed', v === view && (!s || +s === state.side)); }
+    if (view === 'board') area.center.copy(parts.inside.localToWorld(boardAt.clone()));
+    area.r = view === 'phone' ? 14 : view === 'board' ? 6 : phone.visible ? 9 : 2.5;
+    for (const b of root.querySelectorAll('[data-view]')) { const [v, s] = b.dataset.view.split(':'); b.setAttribute('aria-pressed', v === view && (!s || +s === state.side)); if (s) { const n = refs.filter(r => place(r)?.side === +s).length, both = refs.length > 1 && n && n < refs.length; b.dataset.count = both ? n : ''; b.title = both ? `${n} of these parts are on this side` : ''; } }
     const alone = $('[data-view=alone]'); alone.disabled = !id && (!ref || (place(ref) && !component(ref))); $('.open').hidden = view !== 'phone'; wake();
   }
 
@@ -128,8 +134,12 @@ export async function start(root, base) {
   root.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(a.hash); } });
   addEventListener('popstate', () => select(location.hash));
 
+  // For the checks: where a part is on the screen.
+  root.spot = ref => { const p = place(ref); if (!p) return null; const q = parts.inside.localToWorld(new Vector3(p.x, p.y, p.side > 0 ? .1 : 0)).project(camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; };
+  root.distance = () => camera.position.distanceTo(controls.target);
+
   // ---- pointing at things
-  const ray = new Raycaster(), mouse = new Vector2(), down = new Vector2(), local = new Vector3();
+  const ray = new Raycaster(), mouse = new Vector2(), down = new Vector2(), local = new Vector3(), fingers = new Set(); let tap = false;
   const under = e => {
     const only = state.view === 'alone'; if (only && !phone.visible) return null;
     const b = canvas.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(mouse, camera);
@@ -151,13 +161,14 @@ export async function start(root, base) {
     if (key) { tip.textContent = label(key); const b = stage.getBoundingClientRect(); tip.style.transform = `translate(${clamp(e.clientX - b.left + 14, 0, b.width - tip.offsetWidth - 8)}px, ${clamp(e.clientY - b.top + 16, 0, b.height - 40)}px)`; }
   });
   canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
-  canvas.addEventListener('pointerdown', e => { down.set(e.clientX, e.clientY); tip.hidden = true; if (flight) { flight = null; controls.enabled = true; } });
-  canvas.addEventListener('pointerup', e => { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return; const key = under(e); if (key) go('#' + key); });
+  canvas.addEventListener('pointerdown', e => { fingers.add(e.pointerId); tap = fingers.size === 1 && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey; down.set(e.clientX, e.clientY); tip.hidden = true; if (flight) { flight = null; controls.enabled = true; } });
+  canvas.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); tap = false; });
+  canvas.addEventListener('pointerup', e => { fingers.delete(e.pointerId); if (!tap || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return; const key = under(e); if (key) go('#' + key); });
   for (const b of root.querySelectorAll('[data-view]')) b.addEventListener('click', () => {
     const [view, side] = b.dataset.view.split(':'); state.view = view; if (side) state.side = +side; draw();
   });
   $('.open input').addEventListener('input', e => { state.open = +e.target.value; spread(state.open); wake(); });
-  $('.zoom').addEventListener('click', e => { const k = e.target.closest('button')?.value; if (k) fly(controls.target, camera.position.clone().sub(controls.target), camera.position.distanceTo(controls.target) * +k, 250); });
+  $('.zoom').addEventListener('click', e => { const k = e.target.closest('button')?.value; if (k === 'reset') draw(); else if (k) fly(controls.target, camera.position.clone().sub(controls.target), camera.position.distanceTo(controls.target) * +k, 250); });
 
   // ---- the list and its search
   const search = $('#find'), list = $('.index'), found = $('.found');
@@ -172,7 +183,10 @@ export async function start(root, base) {
 
   // ---- drawing, only when something changed
   let width = 0, height = 0, before = performance.now();
-  const resize = () => { width = stage.clientWidth; height = stage.clientHeight; if (!width || !height) return; renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.75 : 2)); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); wake(); };
+  const resize = () => { width = stage.clientWidth; height = stage.clientHeight; if (!width || !height) return; renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.75 : 2)); renderer.setSize(width, height, false); camera.aspect = width / height;
+    // On a phone the buttons take two rows at the top, so everything sits a little lower.
+    if (width < 700) camera.setViewOffset(width, height, 0, -Math.round(height * .07), width, height); else camera.clearViewOffset();
+    camera.updateProjectionMatrix(); wake(); };
   const v = new Vector3();
   const tick = now => {
     const dt = Math.min(50, now - before); before = now;
@@ -181,7 +195,10 @@ export async function start(root, base) {
       controls.target.lerpVectors(f.target0, f.target, k); v.copy(f.a).applyAxisAngle(f.axis, f.turn * k); if (f.t === 1) v.copy(f.b);
       camera.position.copy(controls.target).addScaledVector(v, f.r0 * (f.r1 / f.r0) ** k); camera.lookAt(controls.target); if (f.t === 1) { flight = null; controls.enabled = true; } dirty = 3;
     }
-    controls.minDistance = state.view === 'phone' ? 8 : state.view === 'board' || state.id === 'board' ? .7 : 1.5; controls.maxDistance = 120; if (!flight) controls.update();
+    controls.minDistance = state.view === 'phone' ? 8 : state.view === 'board' || state.id === 'board' ? .7 : 1.5; controls.maxDistance = 120; if (!flight) {
+      controls.update(); v.copy(controls.target).sub(area.center); const over = v.length() - area.r;
+      if (over > 0) { v.setLength(over); controls.target.sub(v); camera.position.sub(v); }
+    }
     if (dirty > 0 && !document.hidden) {
       dirty--; const far = camera.position.distanceTo(controls.target); camera.near = Math.max(.02, far / 60); camera.far = far + 90; camera.updateProjectionMatrix();
       light.target.position.copy(controls.target); light.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(30).add(controls.target).add(v.set(-9, 12, 0)); rim.position.copy(light.position).negate();
