@@ -25,7 +25,7 @@ export async function start(root, base) {
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), env = studio(renderer), loader = new TextureLoader(), art = {};
   await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await loader.loadAsync(new URL(`img/${n}.webp`, base).href); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
-  const { phone, parts, display, poseSpeaker, component, place, hit } = buildPhone(env, art);
+  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna } = buildPhone(env, art);
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;
   scene.add(phone);
@@ -131,12 +131,17 @@ export async function start(root, base) {
   // ---- pointing at things
   const ray = new Raycaster(), mouse = new Vector2(), down = new Vector2(), local = new Vector3();
   const under = e => {
-    if (state.view === 'alone') return null;
+    const only = state.view === 'alone'; if (only && !phone.visible) return null;
     const b = canvas.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(mouse, camera);
     const h = ray.intersectObjects(meshes.filter(([m]) => m.visible && m.material.blending === 1).map(([m]) => m), false)[0]; if (!h) return null;
     const part = owner(h.object);
-    if (part === 'board') { parts.inside.worldToLocal(local.copy(h.point)); const side = ray.ray.direction.dot(new Vector3(0, 0, 1).transformDirection(parts.inside.matrixWorld)) < 0 ? 1 : -1, ref = hit(local.x, local.y, side); if (ref && (state.view === 'board' || data.refs[ref])) return ref; }
-    return data.parts[part];
+    if (part === 'board') { parts.inside.worldToLocal(local.copy(h.point)); const side = ray.ray.direction.dot(new Vector3(0, 0, 1).transformDirection(parts.inside.matrixWorld)) < 0 ? 1 : -1, unit = height / 2 / Math.tan(camera.fov * Math.PI / 360) / camera.position.distanceTo(h.point), ref = hit(local.x, local.y, side, state.view === 'phone' ? 0 : (e.pointerType === 'touch' ? 16 : 5) / unit); if (ref) {
+      // On the whole phone a small part only counts once it is big enough to aim at.
+      const p = place(ref), px = Math.min(p.w, p.h) * unit;
+      if (state.view !== 'phone' || data.refs[ref] || px > 9) return ref;
+    } }
+    if (part === 'antennaBoard') { parts.seat.worldToLocal(local.copy(h.point)); const ref = only && local.z > .05 ? hitAntenna(local.x, local.y) : null; if (ref) return ref; }
+    return only ? null : data.parts[part];
   };
   const label = key => data.entries[key]?.title ?? (data.refs[key] ? `${data.entries[data.refs[key]].title} · ${key}` : data.small[key] ? `${KIND[data.small[key][0]]} ${key}${data.small[key][1] ? ' · ' + data.small[key][1] : ''}` : `${data.other[key]?.[0] ?? ''} ${key}`);
   let last = 0;
@@ -176,7 +181,7 @@ export async function start(root, base) {
       controls.target.lerpVectors(f.target0, f.target, k); v.copy(f.a).applyAxisAngle(f.axis, f.turn * k); if (f.t === 1) v.copy(f.b);
       camera.position.copy(controls.target).addScaledVector(v, f.r0 * (f.r1 / f.r0) ** k); camera.lookAt(controls.target); if (f.t === 1) { flight = null; controls.enabled = true; } dirty = 3;
     }
-    controls.minDistance = state.view === 'phone' ? 8 : state.view === 'board' ? .7 : 1.5; controls.maxDistance = 120; if (!flight) controls.update();
+    controls.minDistance = state.view === 'phone' ? 8 : state.view === 'board' || state.id === 'board' ? .7 : 1.5; controls.maxDistance = 120; if (!flight) controls.update();
     if (dirty > 0 && !document.hidden) {
       dirty--; const far = camera.position.distanceTo(controls.target); camera.near = Math.max(.02, far / 60); camera.far = far + 90; camera.updateProjectionMatrix();
       light.target.position.copy(controls.target); light.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(30).add(controls.target).add(v.set(-9, 12, 0)); rim.position.copy(light.position).negate();

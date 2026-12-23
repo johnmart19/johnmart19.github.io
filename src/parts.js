@@ -636,7 +636,8 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   }
   tag('usbBoard');
   // The small antenna board at the lower left, drawn beside the motherboard on the same page.
-  { const [ax,ay]=lower(132,617), [cx,cy]=[116.55,372.65], small=(x,y)=>[ax+(x-cx)*pitch,ay-(y-cy)*pitch], holes=[[111.15,317.6],[121.1,422.6]];
+  let onAntenna;
+  { const [ax,ay]=lower(132,617), [cx,cy]=[116.55,372.65], small=onAntenna=(x,y)=>[ax+(x-cx)*pitch,ay-(y-cy)*pitch], holes=[[111.15,317.6],[121.1,422.6]];
     add(seat,solid(antennaBoard[0],small,.1,.006,holes.map(([x,y])=>bore(x,y,6.1))),standard({color:0x1b1d20,roughness:.55,metalness:.25}));
     for(const [x,y] of holes){ add(seat,new TorusGeometry(.083,.012,8,28),steel,...small(x,y),.1); add(seat,new CylinderGeometry(.05,.05,.02,20).rotateX(Math.PI/2),black,...small(x,y),.07); }
     populate(seat,antenna,small,1,.1); }
@@ -877,8 +878,10 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   };
   const place = ref => { const row = [...rearFace, ...displayFace, ...spotsOnly].find(r => r[0] === ref); if (!row) return null; const front = row[6] ? row[6] > 0 : rearFace.includes(row), [x, y] = (front ? rear : displaySide)(row[1], row[2]); return { x, y, w: row[3] * pitch, h: row[4] * pitch, turn: (front ? -1 : 1) * row[5] * Math.PI / 180, side: front ? 1 : -1 }; };
   const unused = spotsOnly.filter(r => !/^(SH|K)/.test(r[0]));
-  const hit = (x, y, side) => { let best = null, size = 1e9; for (const [ref] of [...(side > 0 ? rearFace : displayFace), ...unused.filter(r => r[6] === side)]) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } } return best; };
-  return { tray, poseSpeaker, component, place, hit, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
+  // The smallest part under a point, or else the closest one within `slack`.
+  const hit = (x, y, side, slack = 0) => { let best = null, size = 1e9, near = null, gap = slack; for (const [ref] of [...(side > 0 ? rearFace : displayFace), ...unused.filter(r => r[6] === side)]) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } const away = Math.hypot(Math.max(0, a - p.w / 2), Math.max(0, b - p.h / 2)); if (away < gap) { near = ref; gap = away; } } return best ?? near; };
+  const hitAntenna = (x, y) => antenna.find(([, u, v, w, h]) => { const [a, b] = onAntenna(u, v); return Math.abs(x - a) < w * pitch / 2 + .012 && Math.abs(y - b) < h * pitch / 2 + .012; })?.[0] ?? null;
+  return { tray, poseSpeaker, component, place, hit, hitAntenna, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
 }
 
 // The aluminium tray under everything: graphite in the battery bay, thermal pad behind the processor.
