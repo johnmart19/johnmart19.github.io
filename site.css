@@ -194,6 +194,7 @@ main > .group { margin-top: 60px; }
 }
 html { overflow-x: hidden; }
 .lost { min-height: 58vh; padding-block: 12vh; }
+@media (min-width: 861px) and (max-width: 1140px) { .has3d .chapter.hero .panel, .has3d .intro3d .panel { max-width: 41%; } .hero h1 { font-size: 46px; } }
 @media (max-height: 520px) and (orientation: landscape) {
   /* a phone held sideways: text on one side, the model on the other */
   .has3d .chapter { min-height: 170vh; min-height: 170svh; align-items: center; padding-block: 20px; }
