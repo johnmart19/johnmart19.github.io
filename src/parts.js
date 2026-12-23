@@ -311,13 +311,18 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(inside,solid(flange,board,.017,.003,[[570,322],[598,311],[626,311],[651,322]]
     .map(([x,y])=>bore(x,y,5))),steel,0,0,.245);
   // Two steel ears with green screws hold it to the frame, underneath the motherboard.
-  const loose0 = inside.children.length;
   for (const [x,y] of [[556.4,358],[698,344]]) add(inside,solid(bore(x,y,15),board,.02,.004,[bore(x,y,7)]),steel,0,0,-.09);
+  add(inside,solid(box(547,318,566,345),board,.02,.004),steel,0,0,-.09); add(inside,solid(box(676,336,686,353),board,.02,.004),steel,0,0,-.09);
+  const loose0 = inside.children.length;
   screws(inside,[[556.4,358,jade],[698,344,jade]],board,-.045,.1);
   for (const o of inside.children.slice(loose0)) o.userData.part = 'earScrews';
-  add(inside,solid(box(550,233,672,324),board,.025,.008),steel,0,0,-.069);
-  for(const x of [557,612]) for(const y of [239,280])
-    add(inside,solid(box(x,y,x+49,y+36),board,.012,.004),black,0,0,-.08);
+  // Its mouth: a rounded metal rim around four openings, with a foam seal.
+  const rounded = (x0,y0,x1,y1,r) => [[x1-r,y1-r,0],[x0+r,y1-r,1],[x0+r,y0+r,2],[x1-r,y0+r,3]].flatMap(([a,b,k]) => Array.from({length:7},(_,i)=>[a+r*Math.cos((k+i/6)*Math.PI/2),b+r*Math.sin((k+i/6)*Math.PI/2)]));
+  add(inside,solid(box(543,226,679,330),board,.02,.004),standard({color:0x25262a,roughness:1}),0,0,-.062);
+  add(inside,solid(rounded(552,235,670,322,14),board,.022,.006),tin,0,0,-.076);
+  add(inside,solid(rounded(556,239,666,318,11),board,.012,.002),standard({color:0x34353a,roughness:.9}),0,0,-.08);
+  for(const x of [562,615]) for(const y of [244,282])
+    add(inside,solid(rounded(x,y,x+45,y+31,5),board,.01,.002),black,0,0,-.086);
   // Amber flex curls across the board and terminates in two spring contacts.
   const spring = [[683,260],[689,260],[689,281],[699,283],[716,278],[727,279],
     [728,265],[747,267],[751,273],[751,305],[741,305],[740,311],[727,309],
@@ -771,16 +776,28 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const underCap = (points,material,z,depth) =>
     add(cover,solid(points,lid,depth,.003),material,0,0,z);
   underCap(box(351,151,857,613),black,-.015,.014);
-  for(let i=0;i<6;i++)
-    underCap(box(478,268+i*51,692,291+i*51),steel,-.028,.014);
-  underCap([[365,211],[449,211],[449,318],[393,318],[393,422],[351,422],
-    [351,400],[370,400],[370,266],[365,266]],shell,-.048,.031);
-  underCap([[303,376],[377,376],[377,403],[349,403],[349,428],[303,428]],black,-.05,.036);
-  underCap([[355,403],[393,403],[393,481],[378,493],[378,552],[349,552],
-    [349,478],[355,471]],shell,-.041,.024);
-  underCap(box(350,502,373,557),steel,-.074,.033);
-  for(let i=0;i<9;i++) underCap(box(354,506+5*i,369,508+5*i),gold,-.081,.008);
-
+  // Traced from a photo of the inside, which shows it turned a quarter and mirrored.
+  { const q = (px, py) => [136 + (py - 62) * 1.0027, 181 + (px - 805)], cap = (points, m, z, d) => underCap(points.map(([a, b]) => q(a, b)), m, z, d), bx = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
+    const foam = standard({ color: 0x25262a, roughness: 1, metalness: 0, bumpMap: grain, bumpScale: 1.4 }), film = standard({ color: 0x4b4e54, roughness: .42, metalness: .1 });
+    // ribbed aluminium plate behind the coil
+    cap([[890, 452], [940, 452], [940, 426], [974, 426], [974, 412], [1098, 412], [1098, 306], [1122, 306], [1122, 402], [1150, 412], [1185, 412], [1185, 628], [888, 628], [888, 532], [902, 522], [908, 510], [902, 496], [890, 488]], steel, -.03, .014);
+    for (const [x, a, b] of [[922, 462, 612], [955, 436, 610], [990, 424, 606], [1022, 420, 622], [1052, 420, 622], [1088, 420, 622], [1120, 420, 622], [1160, 420, 622]]) cap(bx(x - 4, a, x + 4, b), tin, -.037, .009);
+    for (const [a, b, c, d] of [[975, 445, 1007, 466], [1073, 446, 1106, 468], [1070, 570, 1104, 594], [970, 607, 1002, 628]]) cap(bx(a, b, c, d), black, -.04, .012);
+    // carrier of the flash and the microphone, and their folded flex with its plug
+    cap(bx(837, 305, 938, 368), tin, -.046, .014);
+    for (const [x, y] of [[851, 318], [886, 353]]) cap(bx(x - 6, y - 6, x + 6, y + 6), black, -.05, .006);
+    const way = new CatmullRomCurve3([[930, 323], [1000, 325], [1085, 326], [1114, 334], [1118, 350], [1092, 363], [1010, 363], [976, 373], [976, 391], [1010, 400], [1120, 400], [1158, 396], [1171, 372], [1168, 330], [1166, 290]].map(([a, b]) => new Vector3(a, b, 0))), left = [], right = [], n = 90, a = new Vector3(), t = new Vector3();
+    for (let i = 0; i <= n; i++) { way.getPoint(i / n, a); way.getTangent(i / n, t); left.push([a.x - t.y * 10, a.y + t.x * 10]); right.push([a.x + t.y * 10, a.y - t.x * 10]); }
+    for (let i = 0; i < n; i += 15) cap([...left.slice(i, i + 16), ...right.slice(i, i + 16).reverse()], film, -.05 - i * .00008, .006);
+    cap(bx(1135, 252, 1192, 295), shell, -.064, .016); cap(bx(1146, 260, 1183, 285), tin, -.076, .012); cap(bx(1150, 266, 1179, 279), black, -.079, .005);
+    for (let i = 0; i < 5; i++) for (const y of [262, 280]) cap(bx(1151 + i * 6, y, 1154 + i * 6, y + 4), gold, -.081, .006);
+    for (const b of [[740, 385, 828, 466], [858, 376, 896, 466], [1090, 104, 1194, 129], [1197, 142, 1236, 370], [1128, 290, 1150, 318]]) cap(bx(...b), foam, -.05, .036);
+    cap(bx(1170, 645, 1194, 738), standard({ color: 0x8d8a83, roughness: 1 }), -.034, .02);
+    cap([[767, 470], [840, 470], [840, 528], [856, 534], [856, 584], [840, 590], [840, 628], [796, 628], [772, 616], [765, 598]], black, -.03, .016);
+    for (const b of [[865, 547, 882, 572], [895, 768, 912, 790]]) cap(bx(...b), gold, -.036, .02);
+    cap(bx(889, 668, 928, 800), shell, -.026, .012);
+    for (const x of [1027, 1049, 1070]) cap(bx(x - 7, 750, x + 7, 803), tin, -.024, .01);
+    for (const b of [[785, 288, 820, 305], [766, 320, 812, 334], [786, 722, 806, 754], [836, 770, 884, 790]]) cap(bx(...b), tin, -.024, .01); }
 
   tag('cover');
   // ---- loudspeaker module
