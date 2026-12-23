@@ -471,9 +471,11 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     foil.addColorStop(.94,'#989ba2'); foil.addColorStop(1,'#5f636b');
     c.fillStyle=foil; c.fillRect(17,47,570,706);
     c.fillStyle='#111419'; c.fillRect(100,47,230,40);
+    // two windows in the film along the left edge
+    for(const [y,h] of [[52,222],[494,252]]) { c.fillStyle='#0d0f12'; c.beginPath(); c.roundRect(14,y,28,h,6); c.fill(); }
     for(let i=0;i<32;i++) for(let j=0;j<39;j++){
       const x=27+i*17.7, y=58+j*18;
-      if(x>97 && x<332 && y<90) continue;
+      if((x>97 && x<332 && y<90) || (x<46 && (y<278 || y>488))) continue;
       c.beginPath(); c.arc(x,y,5.6,0,Math.PI*2); c.fill();
     }
     c.fillStyle='#ffffff28'; c.fillRect(17,47,12,706); c.fillRect(564,47,16,706);
@@ -494,9 +496,13 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // Battery protection flex folds left to meet the short connector (i2721573).
   const terminal = [[628,695],[693,695],[693,744],[736,744],[773,773],
     [773,806],[700,806],[685,789],[642,789],[628,779]];
-  const flexBounds=[620,680,780,810];
+  const flexBounds=[620,680,780,940];
   const flexMap=art(flexBounds,3,c=>{
-    c.fillStyle='#151619'; c.fillRect(620,680,160,130);
+    c.fillStyle='#151619'; c.fillRect(620,680,160,260);
+    // the far face, printed mirrored so that it reads right from behind
+    c.save(); c.translate(0,130); for(let i=0;i<3;i++){ c.strokeStyle='#2c2d32'; c.lineWidth=2; c.beginPath(); c.moveTo(655+i*5,700); c.lineTo(655+i*5,750); c.quadraticCurveTo(655+i*5,780-i*5,690,780-i*5); c.lineTo(752,780-i*5); c.stroke(); }
+    c.strokeStyle='#d9dde2'; c.lineWidth=1.2; for(const y of [716,729]) { c.beginPath(); c.moveTo(628,y); c.lineTo(693,y); c.stroke(); } c.beginPath(); c.moveTo(756,762); c.lineTo(756,806); c.stroke();
+    c.fillStyle='#e8e6dc'; c.beginPath(); c.arc(641,768,7,0,7); c.fill(); c.scale(-1,1); text(c,'TH  B+  P+',-692,759,7,'#d9dde2'); text(c,'BS  IO  P-',-692,767,7,'#d9dde2'); text(c,'FP2363Y',-750,800,7.5,'#d9dde2'); c.restore();
     for(let i=0;i<5;i++){
       c.strokeStyle='#393a3f'; c.lineWidth=1.7; c.beginPath();
       c.moveTo(650+i*5,709); c.lineTo(650+i*5,750);
@@ -505,9 +511,21 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     c.fillStyle='#d8d3c6'; c.beginPath(); c.arc(641,765,7,0,7); c.fill();
     text(c,'TH  B+',637,739,8,'#c5c7c9'); text(c,'BS  ID',637,748,8,'#c5c7c9');
   });
-  add(inside,wrap(solid(terminal,board,.032,.006),board,flexBounds),standard({map:flexMap,roughness:.48}),-.185,.064,.25);
+  const flexShape=wrap(solid(terminal,board,.032,.006),board,flexBounds); { const {normal:n,uv}=flexShape.attributes; for(let i=0;i<n.count;i++) if(n.getZ(i)<-.5) uv.setY(i,uv.getY(i)-.5); }
+  add(inside,flexShape,standard({map:flexMap,roughness:.48}),-.185,.064,.25);
   // its plug sits on J5400
-  add(inside,solid(box(-.31,-.15,.31,.15),(x,y)=>[x,y],.098,.01),steel,...rear(409.05,574.65),.193);
+  // A steel plate on top; below it the plug, from user4/47: a black ring with a recess, gold rails over its long sides
+  // (a wide power contact at each end, two narrow measuring contacts between them) and their solder tails outside (J5400).
+  { const [bx0,by0]=rear(409.05,574.65), pin=(x,y,w,h,z,d,m)=>add(inside,new BoxGeometry(w,h,d),m,bx0+x,by0+y,z);
+    add(inside,solid(box(-.31,-.15,.31,.15),(x,y)=>[x,y],.04,.01),steel,bx0,by0,.251);
+    pin(0,0,.6,.29,.24,.026,black); pin(0,0,.3,.1,.222,.012,standard({color:0x0b0c0e,roughness:.8}));
+    for(const y of [-.075,.075]) pin(0,y,.38,.04,.203,.05,black);
+    for(const x of [-.2,.2]) pin(x,0,.045,.19,.203,.05,black);
+    for(const y of [-.075,.075]) {
+      for(const x of [-.106,.106]) { pin(x,y,.078,.046,.202,.054,gold); pin(x,y*1.72,.07,.056,.224,.01,tin); }
+      for(const x of [-.028,.028]) { pin(x,y,.03,.046,.202,.054,gold); pin(x,y*1.72,.018,.056,.224,.01,tin); }
+      for(const x of [-.2,.2]) pin(x,y*.78,.049,.07,.201,.054,gold);
+    } }
 
   tag('battery');
   // Ribbon from the MAIN socket to the charging board, traced from user2/23.
