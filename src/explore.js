@@ -25,7 +25,7 @@ export async function start(root, base) {
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), env = studio(renderer), loader = new TextureLoader(), art = {};
   await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await loader.loadAsync(new URL(`img/${n}.webp`, base).href); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
-  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna } = buildPhone(env, art);
+  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, volumeFlat } = buildPhone(env, art);
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;
   scene.add(phone);
@@ -44,7 +44,7 @@ export async function start(root, base) {
     parts.keys.position.x = s(.45, 1) * 1.15; parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5; parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
     parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); phone.updateMatrixWorld(true);
   };
-  const show = test => { for (const [m, p] of meshes) m.visible = test(p); };
+  const show = test => { const flat = test('volumeFlat') === 'flat'; volumeFlat.visible = flat; for (const [m, p] of meshes) m.visible = p === 'volumeFlat' ? flat : flat ? false : !!test(p); };
 
   // ---- the outline around what is selected, and the measuring lines
   const line = new LineBasicMaterial({ color: 0xff6b73, depthTest: false, transparent: true }), rule = new LineBasicMaterial({ color: 0xaeb9ca, transparent: true, opacity: .8 });
@@ -84,7 +84,7 @@ export async function start(root, base) {
   function draw() {
     const { view, id, ref } = state, entry = id && data.entries[id], refs = ref ? [ref] : entry?.refs ?? [];
     clear(); phone.visible = true; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
-    if (view === 'phone') { spread(state.open); show(() => true); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
+    if (view === 'phone') { spread(state.open); show(p => p !== 'volumeFlat'); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
     else if (view === 'board') {
       spread(1); show(p => p === 'board');
       const at = refs.map(place).filter(p => p && p.side === state.side); for (const p of at) { marks.add(outline(p)); if (at.length > 1) marks.add(tint(p)); }
@@ -93,7 +93,7 @@ export async function start(root, base) {
         const span = Math.max((y1 - y0), (x1 - x0) / camera.aspect); if (at.length > 1 && span > 1.7) lookAtBoard(); else { const d = clamp(span * 2.6, .55, 10.5) / 2 / Math.tan(camera.fov * Math.PI / 360);
         fly(parts.inside.localToWorld(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)), new Vector3(-.12 * n, -.3, n), d); }
       } else lookAtBoard();
-    } else if (entry?.parts) { spread(entry.parts.includes('powerKey') ? 0 : 1); if (id === 'powercable') { parts.inside.scale.z = 1; phone.updateMatrixWorld(true); } if (entry.parts.includes('coaxBlack')) { poseSpeaker(0); phone.updateMatrixWorld(true); } show(p => entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, width < 700 ? .66 : .78); }
+    } else if (entry?.parts) { spread(entry.parts.includes('powerKey') ? 0 : 1); if (id === 'powercable') { parts.inside.scale.z = 1; phone.updateMatrixWorld(true); } if (entry.parts.includes('coaxBlack')) { poseSpeaker(0); phone.updateMatrixWorld(true); } const flat = id === 'volumecable'; show(p => flat && p === 'volumeFlat' ? 'flat' : entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (flat ? p === 'volumeFlat' : entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, width < 700 ? .66 : .78); }
     else if (ref && !component(ref) && !place(ref)) { spread(1); show(p => p === 'antennaBoard'); const box = new Box3(); for (const [m, p] of meshes) if (p === 'antennaBoard') box.expandByObject(m); fit(box, /^J760[123]$/.test(ref) ? new Vector3(.4, .1, 1) : BACK, width < 700 ? .66 : .78); }
     else if (refs.length) {
       phone.visible = false; const one = component(refs[0]), p = place(refs[0]) ?? data.sizes[refs[0]]; if (one) {
@@ -137,6 +137,7 @@ export async function start(root, base) {
   // For the checks: where a part is on the screen.
   root.spot = ref => { const p = place(ref); if (!p) return null; const q = parts.inside.localToWorld(new Vector3(p.x, p.y, p.side > 0 ? .1 : 0)).project(camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; };
   root.distance = () => camera.position.distanceTo(controls.target);
+  root.measure = () => { const b = new Box3(); for (const [m, p] of meshes) if (m.visible) b.expandByObject(m, true); return b.getSize(new Vector3()).toArray().map(v => (v * 10).toFixed(1)).join(' x ') + ' mm'; };
 
   // ---- pointing at things
   const ray = new Raycaster(), mouse = new Vector2(), down = new Vector2(), local = new Vector3(), fingers = new Set(); let tap = false;

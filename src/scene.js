@@ -171,7 +171,7 @@ function buildPhone(env, art) {
 
   // inside: see parts.js. Both layers face the back of the phone.
   const inside = layer('inside'), cover = layer('cover'); const seat = parts.seat = new Group(); inside.rotation.y = cover.rotation.y = seat.rotation.y = Math.PI; seat.position.z = .1; frame.add(seat);
-  const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna } = buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art });
+  const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna, volumeFlat } = buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art });
   inside.scale.z = cover.scale.z = seat.scale.z = .5;
 
   // back, built facing +z and then turned around
@@ -228,7 +228,7 @@ function buildPhone(env, art) {
 
 
   parts.tray = tray;
-  return { phone, parts, display, poseSpeaker, component, place: place3, hit, hitAntenna, points: { ...points, volume: [parts.keys, W / 2 + .1, 3.4, 0], finger: [parts.keys, W / 2 + .1, .94, 0], panel: [front, W / 2 - .5, 6.2, .2], main: [cam, ...at(289, 172), .17], macro: [cam, ...at(212, 324), .17], wide: [cam, ...at(286, 518), .17], mic: [cam, ...at(287, 361), .17] } };
+  return { phone, parts, display, poseSpeaker, component, place: place3, hit, hitAntenna, volumeFlat, points: { ...points, volume: [parts.keys, W / 2 + .1, 3.4, 0], finger: [parts.keys, W / 2 + .1, .94, 0], panel: [front, W / 2 - .5, 6.2, .2], main: [cam, ...at(289, 172), .17], macro: [cam, ...at(212, 324), .17], wide: [cam, ...at(286, 518), .17], mic: [cam, ...at(287, 361), .17] } };
 }
 
 // ---------- surroundings

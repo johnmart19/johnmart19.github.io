@@ -886,6 +886,19 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   batchHardware(woofer,[steel,tin,black,gold,shell]);
   cover.add(hinge);
   batchHardware(seat, [steel,tin,black,gold]);
+  // The volume cable as it comes: flat, traced from a photo (243 pixels are a centimetre). In the phone it is
+  // folded up along the frame wall, so this one is only shown on its own.
+  const volumeFlat = new Group(); volumeFlat.visible = false; seat.add(volumeFlat);
+  { const F = (x, y) => [-3.52 + (480 - y) / 243, 3.4 - (x - 332) / 243], put = (g, m, z) => { add(volumeFlat, g, m, 0, 0, z).userData.part = 'volumeFlat'; }, film = standard({ color: 0x2c2f34, roughness: .5, metalness: .25 }), line = standard({ color: 0x3a3e45, roughness: .5, metalness: .3 });
+    put(solid([[12,171],[53,170],[58,160],[60,149],[66,147],[116,146],[122,140],[124,121],[472,120],[484,126],[489,138],[489,182],[497,189],[684,190],[698,196],[706,210],[706,452],[701,462],[690,466],[603,466],[599,474],[598,494],[590,499],[580,500],[568,505],[454,505],[446,498],[434,497],[430,490],[429,471],[244,470],[234,475],[231,484],[230,502],[222,508],[92,508],[83,501],[81,450],[90,442],[430,440],[648,438],[655,432],[655,250],[648,240],[464,239],[450,232],[442,218],[440,180],[432,172],[172,171],[162,180],[160,242],[153,250],[15,251],[7,243],[6,180]], F, .02, .004), film, 0);
+    put(solid([[134,160],[146,148],[440,148],[452,156],[466,206],[476,216],[668,217],[680,228],[680,430],[676,430],[676,230],[666,221],[474,220],[462,208],[448,160],[438,152],[148,152],[138,162]], F, .003, 0), line, .02);
+    for (const [x0, y0, x1, y1] of [[17, 178, 61, 210], [105, 178, 149, 208], [105, 212, 149, 243]]) put(solid(box(x0, y0, x1, y1), F, .008, .001), gold, .02);
+    for (const x of [148, 515]) {
+      put(solid(box(x - 40, 454, x + 40, 505), F, .024, .004), black, .02);
+      put(solid([[x-31,462],[x-26,458],[x+26,458],[x+31,462],[x+31,498],[x+26,502],[x-26,502],[x-31,498]], F, .012, .005), tin, .042);
+      for (const e of [-1, 1]) put(solid(box(x + e * 46 - 6, 458, x + e * 46 + 6, 497), F, .014, .003), tin, .02);
+      put(new CylinderGeometry(.04, .043, .012, 28).rotateX(Math.PI / 2).translate(...F(x, 480), .06), black, 0);
+    } }
   const at = (map, x, y, z) => [...map(x, y), z];
   // A single component, at its real size, lying at the origin.
   const component = ref => {
@@ -898,7 +911,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // The smallest part under a point, or else the closest one within `slack`.
   const hit = (x, y, side, slack = 0) => { let best = null, size = 1e9, near = null, gap = slack; for (const [ref] of [...(side > 0 ? rearFace : displayFace), ...unused.filter(r => r[6] === side)]) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } const away = Math.hypot(Math.max(0, a - p.w / 2), Math.max(0, b - p.h / 2)); if (away < gap) { near = ref; gap = away; } } return best ?? near; };
   const hitAntenna = (x, y, side, slack = 0) => { let near = null, gap = slack + .012; for (const [ref, u, v, w, h] of side > 0 ? antenna : antennaBack) { const [a, b] = (side > 0 ? onAntenna : farSide)(u, v), away = Math.hypot(Math.max(0, Math.abs(x - a) - w * pitch / 2), Math.max(0, Math.abs(y - b) - h * pitch / 2)); if (away < gap) { near = ref; gap = away; } } return near; };
-  return { tray, poseSpeaker, component, place, hit, hitAntenna, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
+  return { tray, poseSpeaker, component, place, hit, hitAntenna, volumeFlat, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
 }
 
 // The aluminium tray under everything: graphite in the battery bay, thermal pad behind the processor.
@@ -1147,7 +1160,7 @@ export function buildKeys(frame, W, { canvasTexture, standard, physical, add, sl
   const keys = new Group(), body = standard({ color: 0x35373b, roughness: .4, metalness: .9, studio: .8 }), dark = standard({ color: 0x101113, roughness: .7 }), steel = standard({ color: 0xb8bac0, roughness: .36, metalness: 1, studio: .6 }); frame.add(keys);
   const bar = (y, l, m) => { const b = add(keys, slab(.21, l, .1, .13, .045, 6), m, W / 2 + .05, y, .05); b.rotation.y = Math.PI / 2; };
   bar(3.4, 2.1, body);
-  for (const e of [-1, 1]) { add(keys, slab(.16, .2, .03, .16, .02, 2), dark, W / 2 - .13, 3.4 + e * .9, .12); add(keys, slab(.1, .3, .03, .1, .02, 2), dark, W / 2 - .09, 3.4 + e * .82, .1); }
+  for (const e of [-1, 1]) { add(keys, slab(.16, .2, .03, .16, .02, 2), dark, W / 2 - .13, 3.4 + e * .75, .12); add(keys, slab(.1, .3, .03, .1, .02, 2), dark, W / 2 - .09, 3.4 + e * .67, .1); }
   // power key with the fingerprint sensor under its surface
   const volume = new Set(keys.children);
   bar(.94, 1.43, physical({ color: 0x24272b, roughness: .55, metalness: .3, clearcoat: .5, clearcoatRoughness: .3, studio: .7 }));
