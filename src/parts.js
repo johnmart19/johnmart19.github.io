@@ -114,20 +114,24 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // screws use the same geometry as the copper ones.
   const screwMetal = standard({roughness:.39,metalness:.95,studio:.65});
   const jade = 0x52ad83, nickel = 0xcac6b5, brass = 0xd8a34e;
-  const screws = (parent, list, map, z, r = .115) => {
+  // One turn of thread per ring; the shaft ends in a short taper.
+  const thread = (r, length) => { const p = [new Vector2(0, 0), new Vector2(r * .62, 0), new Vector2(r * .8, .02)], n = Math.round(length / .026); for (let i = 1; i < n; i++) p.push(new Vector2(i % 2 ? r : r * .8, .02 + (length - .02) * i / n)); p.push(new Vector2(r * .8, length)); return new LatheGeometry(p, 14); };
+  const screws = (parent, list, map, z, r = .115, length = .3) => {
     const o = new Object3D();
     const head = new InstancedMesh(new CylinderGeometry(r,r,.07,20),screwMetal,list.length);
     const slot = new InstancedMesh(new BoxGeometry(r*1.15,.024,.01),black,list.length*2);
+    const shaft = new InstancedMesh(thread(r*.45,length),screwMetal,list.length);
     list.forEach(([u,v,color=brass],i) => {
       const [x,y]=map(u,v);
       o.position.set(x,y,z); o.rotation.set(Math.PI/2,0,0); o.updateMatrix();
       head.setMatrixAt(i,o.matrix); head.setColorAt(i,new Color(color));
+      o.position.z=z-length; o.updateMatrix(); shaft.setMatrixAt(i,o.matrix); shaft.setColorAt(i,new Color(color));
       for(const k of [0,1]){
         o.position.z=z+.035; o.rotation.set(0,0,i*.7+k*Math.PI/2); o.updateMatrix();
         slot.setMatrixAt(i*2+k,o.matrix);
       }
     });
-    parent.add(head,slot);
+    parent.add(head,slot,shaft);
   };
 
   // The two assembly films look at opposite sides of the same board.
@@ -777,7 +781,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(cover,solid(box(408,287,424,302),lid,.012,.002),copper,0,0,.2);
   add(cover,new CircleGeometry(.12,24),new MeshBasicMaterial({color:0xf5c873}),...optics.flash,.192);
   tag('flash');
-  screws(cover,fasteners,lid,.15,.102);
+  screws(cover,fasteners,lid,.15,.102,.31);
 
   // Reverse of the antenna cover. The flash and microphone share a flex,
   // disconnected from the socket beside the bottom camera in the open view.
