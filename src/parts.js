@@ -147,6 +147,10 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const pairs={J6400:25,J6501:20,J6708:15,J6600:12,J6701:12,J6801:12,J6200:5,J6102:5,J5400:4};
   const print = standard({color:0xffffff,roughness:.62}), leaf = standard({color:0xb9b5a8,roughness:.46,metalness:.42});
   const bare=new Set(empty.split(' '));
+  // Alternative parts share a solder pad. Where one of them is fitted, it already covers that pad of the empty position.
+  const fitted=[rearFace,displayFace,antenna].map(rows=>rows.filter(q=>!bare.has(q[0])&&!q[0].startsWith('TP')));
+  const covered=(ref,u,v)=>fitted.some((list,i)=>[rearFace,displayFace,antenna][i].some(q=>q[0]===ref)&&list.some(([,a,b,w,h,t])=>{
+    const c=Math.cos(t*Math.PI/180), q=Math.sin(t*Math.PI/180), x=u-a, y=v-b; return Math.abs(x*c+y*q)<w/2+.35&&Math.abs(y*c-x*q)<h/2+.35; }));
   const pale=ref=>(names[ref]??'').startsWith('DP2520');   // ceramic band splitters are light grey
   function populate(layer,rows,map,sign,base,frames=[],marks=[]) {
     const boxes=[], dots=[], caps=[];
@@ -167,6 +171,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
           const t=(j-(n-1)/2)*pitchOf, a=side*at;
           pad(x+(tall?w*a:t),y+(tall?t:h*a),tall?w*len:pitchOf*.52,tall?pitchOf*.52:h*len,at>.4?.012:.074,.009,color);
         }
+      } else if(ref==='J0109'){
+        // a plain metal ring in the round cut-out at the edge
+        const ring=add(layer,solid(bore(u,v,10.2),map,.05,.004,[bore(u,v,6.4)]),leaf); ring.position.z=base+(sign>0?0:-.05);
       } else if(ref==='J6101'||ref==='J6201'){
         // four spring contacts that press on the gold pads of a flex
         pad(x,y,w,h,0,.05,0x17171b);
@@ -189,7 +196,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
         pad(x,y,w*.97,h*.97,.016,depth,kind==='Y'?0x999989:pale(ref)?0xb4aea4:0x272931,r);
         caps.push([ref,x,y,w*.95,h*.95,base+sign*(depth+.0175),r,kind==='Y'||pale(ref)]);
       } else if(bare.has(ref)){
-        const high=h>w; for(const side of [-1,1]){ const dx=high?0:w*.3*side,dy=high?h*.3*side:0; pad(x+dx*Math.cos(r)-dy*Math.sin(r),y+dx*Math.sin(r)+dy*Math.cos(r),high?w*.86:w*.34,high?h*.34:h*.86,0,.006,0xb9ad8c,r); }
+        const high=h>w, turn=angle*Math.PI/180; for(const side of [-1,1]){ const dx=high?0:w*.3*side,dy=high?h*.3*side:0;
+          const a=high?0:width*.3*side*sign, b=high?-height*.3*side:0; if(covered(ref,u+a*Math.cos(turn)-b*Math.sin(turn),v+a*Math.sin(turn)+b*Math.cos(turn))) continue;
+          pad(x+dx*Math.cos(r)-dy*Math.sin(r),y+dx*Math.sin(r)+dy*Math.cos(r),high?w*.86:w*.34,high?h*.34:h*.86,0,.006,0xb9ad8c,r); }
       } else {
         const high=h>w, d=Math.min(.072,.012+Math.min(w,h)*.58);
         const color=kind==='C'?0xa18467:kind==='L'?0x525052:0x212026;
@@ -685,7 +694,6 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   { const [px, py] = rear(105.13, 576.19), g = tune('keyFlex', new Group()), at = (x, y) => [x, y]; inside.add(g);
     const amber = physical({ map: flexTile, roughness: .4, metalness: .25, clearcoat: .6, side: DoubleSide }), pale = standard({ color: 0xf0d9a8, roughness: .5 });
     // stiffener plate over the plug, with its four small lugs
-    add(g, solid(box(px - .23, py - .125, px + .23, py + .125), at, .045, .006), black, 0, 0, .125);
     const plate = [[-.25, .13], [-.21, .13], [-.19, .155], [.19, .155], [.21, .13], [.25, .13], [.25, .08], [.235, .06], [.235, -.06], [.25, -.08], [.25, -.13], [.21, -.13], [.19, -.155], [-.19, -.155], [-.21, -.13], [-.25, -.13], [-.25, -.08], [-.235, -.06], [-.235, .06], [-.25, .08]].map(([x, y]) => [px + x, py + y]);
     add(g, solid(plate, at, .04, .008), standard({ color: 0xa79f8e, roughness: .56, metalness: .75, bumpMap: grain, bumpScale: .25, studio: .5 }), 0, 0, .17);
     // the tail, seen from the side: level at the plug, then down past the board's edge
@@ -821,7 +829,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const flap = new Group(), seam = speak(226, 314)[1]; flap.position.set(0, seam, .27); woofer.add(flap);
   add(flap, wrap(solid([[242, 190], [404, 190], [404, 300], [376, 314], [226, 314]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, -seam, -.01);
   screws(woofer,[[136,358,nickel],[428,350,nickel],[738,350,nickel],[148,490],
-    [342,502],[550,455,nickel],[738,498,nickel]],speak,.27);
+    [342,502],[550,455,nickel],[738,498,nickel]],speak,.27,.115,.46);
   const underSpeaker = (points,material,z,depth) =>
     add(woofer,solid(points,speak,depth,.003),material,0,0,z);
   underSpeaker([[131,347],[746,341],[768,362],[769,490],[741,504],[155,504],[137,481]],black,-.066,.015);
