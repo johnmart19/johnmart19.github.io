@@ -1,16 +1,19 @@
 // Everything on the site works without this file. It adds copy buttons,
-// the tool filter and the "Updated" dates.
-for (const button of document.querySelectorAll('.copy')) {
-  if (!navigator.clipboard) break;
-  button.hidden = false;
+// the tool filter and the dates of the last changes.
+const copyable = navigator.clipboard ? document.querySelectorAll('.copy, [data-copy]') : [];
+for (const button of copyable) {
+  const label = button.textContent;
+  let timer;
+  button.hidden = button.disabled = false;
   button.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(button.parentElement.querySelector('code').textContent);
+      await navigator.clipboard.writeText(button.dataset.copy ?? button.parentElement.querySelector('code').textContent);
       button.textContent = 'Copied';
     } catch {
       button.textContent = 'Failed';
     }
-    setTimeout(() => { button.textContent = 'Copy'; }, 1600);
+    clearTimeout(timer);
+    timer = setTimeout(() => { button.textContent = label; }, 1400);
   });
 }
 
@@ -35,16 +38,25 @@ if (search) {
   update();
 }
 
-// Asks GitHub only when the source list is opened.
-const cells = [...document.querySelectorAll('.when')];
-document.querySelector('details')?.addEventListener('toggle', async () => {
+// GitHub allows 60 anonymous requests an hour, so the answer is kept for an
+// hour. Without one, the links keep saying "Commits".
+const links = document.querySelectorAll('.when');
+const showDates = pushed => {
+  for (const link of links) {
+    const date = pushed[link.dataset.repo];
+    if (date) link.textContent = new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+};
+const loadDates = async () => {
   try {
+    const saved = JSON.parse(localStorage.getItem('pushed') ?? 'null');
+    if (saved) showDates(saved.pushed);
+    if (saved && Date.now() - saved.time < 3600000) return;
     const reply = await fetch('https://api.github.com/orgs/PocoF3Releases/repos?per_page=100');
     if (!reply.ok) return;
-    const pushed = new Map((await reply.json()).map(repo => [repo.name, repo.pushed_at]));
-    for (const cell of cells) {
-      const date = pushed.get(cell.dataset.repo);
-      if (date) cell.textContent = new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-    }
-  } catch { /* offline or rate limited: the dates stay empty */ }
-}, { once: true });
+    const pushed = Object.fromEntries((await reply.json()).map(repo => [repo.name, repo.pushed_at]));
+    showDates(pushed);
+    localStorage.setItem('pushed', JSON.stringify({ time: Date.now(), pushed }));
+  } catch { /* offline, blocked or rate limited */ }
+};
+if (links.length) loadDates();
