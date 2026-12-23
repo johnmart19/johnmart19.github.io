@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="description" content="Every part of the POCO F3 in 3D: what it is for, its specs and what it is connected to. From the screen down to all 1,600 small parts on the motherboard.">
+  <title>Inside the POCO F3 · johnmart19</title>
+  <link rel="canonical" href="https://johnmart19.github.io/inside/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://johnmart19.github.io/inside/">
+  <meta property="og:title" content="Inside the POCO F3 · johnmart19">
+  <meta property="og:description" content="Every part of the POCO F3 in 3D: what it is for, its specs and what it is connected to. From the screen down to all 1,600 small parts on the motherboard.">
+  <meta property="og:image" content="https://johnmart19.github.io/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="johnmart19. Android. From source to silicon.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151922'/%3E%3Cpath d='m22 21-11 11 11 11m20-22 11 11-11 11m-5-26L27 47' fill='none' stroke='%23ff858b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../site.css">
+  <script>if (document.createElement('canvas').getContext('webgl2')) document.documentElement.classList.add('has3d')</script>
+  <link rel="modulepreload" href="../explore.js">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top shell">
+    <a class="brand" href="../">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14.5 5 9.5 19"/></svg>
+      johnmart19
+    </a>
+    <nav aria-label="Main"><a href="../#f3">Features</a><a href="../#build">Build</a><a href="./" aria-current="page">Inside</a><a href="../#projects">Projects</a><a href="../tools/">Tools</a></nav>
+  </header>
+
+  <main id="content" class="lab">
+    <nav class="index" aria-label="Parts">
+      <label for="find">Find a part</label>
+      <input id="find" type="search" placeholder="camera, PM8250, 22 µF, C4401" autocomplete="off">
+      <p class="nothing" hidden>Nothing matches. Try a shorter word.</p>
+      <section><h3>The phone, layer by layer</h3><ul><li data-words="screen amoled panel   the phone, layer by layer display oled amoled touch lcd"><a href="#screen">Screen<span>AMOLED panel</span></a></li><li data-words="frame metal middle frame   the phone, layer by layer body housing"><a href="#frame">Frame<span>Metal middle frame</span></a></li><li data-words="side keys volume bar and power key   the phone, layer by layer button fingerprint"><a href="#keys">Side keys<span>Volume bar and power key</span></a></li><li data-words="back cover rear glass    the phone, layer by layer "><a href="#back">Back cover<span>Rear glass</span></a></li><li data-words="camera glass rear camera window   the phone, layer by layer "><a href="#cameraglass">Camera glass<span>Rear camera window</span></a></li><li data-words="motherboard main circuit board   the phone, layer by layer pcb mainboard"><a href="#board">Motherboard<span>Main circuit board</span></a></li><li data-words="battery bm4y   the phone, layer by layer "><a href="#battery">Battery<span>BM4Y</span></a></li><li data-words="main camera sony imx582   the phone, layer by layer photo lens 48"><a href="#camera-main">Main camera<span>Sony IMX582</span></a></li><li data-words="ultrawide camera sony imx355   the phone, layer by layer photo lens"><a href="#camera-wide">Ultrawide camera<span>Sony IMX355</span></a></li><li data-words="macro camera samsung s5k5e9   the phone, layer by layer photo lens telemacro"><a href="#camera-macro">Macro camera<span>Samsung S5K5E9</span></a></li><li data-words="selfie camera samsung s5k3t2   the phone, layer by layer front photo"><a href="#selfie">Selfie camera<span>Samsung S5K3T2</span></a></li><li data-words="flash and light sensor on the board cover   the phone, layer by layer "><a href="#flash">Flash and light sensor<span>On the board cover</span></a></li><li data-words="earpiece upper speaker   the phone, layer by layer sound audio call receiver"><a href="#earpiece">Earpiece<span>Upper speaker</span></a></li><li data-words="loudspeaker lower speaker module   the phone, layer by layer sound audio"><a href="#speaker">Loudspeaker<span>Lower speaker module</span></a></li><li data-words="vibration motor linear motor   the phone, layer by layer haptics vibro"><a href="#motor">Vibration motor<span>Linear motor</span></a></li><li data-words="usb-c board charging board   the phone, layer by layer type-c port charging microphone"><a href="#usbboard">USB-C board<span>Charging board</span></a></li><li data-words="main cable main to sub   the phone, layer by layer "><a href="#maincable">Main cable<span>MAIN to SUB</span></a></li><li data-words="display cable and sim reader one flexible board   the phone, layer by layer "><a href="#displaycable">Display cable and SIM reader<span>One flexible board</span></a></li><li data-words="sim tray two nano-sim cards   the phone, layer by layer "><a href="#simtray">SIM tray<span>Two nano-SIM cards</span></a></li><li data-words="fingerprint and power cable orange cable beside the battery   the phone, layer by layer button flex"><a href="#powercable">Fingerprint and power cable<span>Orange cable beside the battery</span></a></li><li data-words="volume key cable black cable on the frame   the phone, layer by layer "><a href="#volumecable">Volume key cable<span>Black cable on the frame</span></a></li><li data-words="lower antenna board small board at the lower left   the phone, layer by layer "><a href="#antennaboard">Lower antenna board<span>Small board at the lower left</span></a></li><li data-words="antenna cables white and black   the phone, layer by layer "><a href="#coax">Antenna cables<span>White and black</span></a></li><li data-words="board cover plastic cover with antennas   the phone, layer by layer "><a href="#cover">Board cover<span>Plastic cover with antennas</span></a></li><li data-words="graphite sheet heat spreader   the phone, layer by layer cooling heat"><a href="#graphite">Graphite sheet<span>Heat spreader</span></a></li></ul></section>
+      <section><h3>Processor and storage</h3><ul><li data-words="snapdragon 870 sm8250 u3100 sm8250|mpsp1099 processor and storage cpu gpu processor chip ram memory qualcomm"><a href="#soc">Snapdragon 870<span>SM8250</span></a></li><li data-words="storage samsung ufs u5600 kludg4uhdb|b2d1 processor and storage ufs flash disk memory"><a href="#storage">Storage<span>Samsung UFS</span></a></li></ul></section>
+      <section><h3>Power and charging</h3><ul><li data-words="main power chip pm8250 u4200 pm8250|fowpsp161 power and charging "><a href="#pm8250">Main power chip<span>PM8250</span></a></li><li data-words="second power chip pm8150a u4700 pm8150a|fowpsp177 power and charging "><a href="#pm8150a">Second power chip<span>PM8150A</span></a></li><li data-words="charger and fuel gauge pm8150b u5200 pm8150b|fowpsp126 power and charging battery percentage"><a href="#charger">Charger and fuel gauge<span>PM8150B</span></a></li><li data-words="33 w charge pump bq25968 u5503 bq25968 power and charging fast charging quick"><a href="#chargepump">33 W charge pump<span>BQ25968</span></a></li><li data-words="input protection switch wnm3060a q5501 wnm3060a power and charging "><a href="#ovp">Input protection switch<span>WNM3060A</span></a></li><li data-words="memory supply converter pm3003a u4800 pm3003a power and charging "><a href="#buck">Memory supply converter<span>PM3003A</span></a></li><li data-words="modem power chip pmx55 u1801 pmx55|fowpsp145 power and charging "><a href="#pmx55">Modem power chip<span>PMX55</span></a></li><li data-words="master clock chip pmk8002 u1802 y1800 pmk8002 38.4m power and charging "><a href="#pmk">Master clock chip<span>PMK8002</span></a></li><li data-words="camera power chip pm8008 u7006 pm8008 power and charging "><a href="#campower">Camera power chip<span>PM8008</span></a></li><li data-words="screen power chip sm3010b u6401 sm3010b power and charging "><a href="#displaypower">Screen power chip<span>SM3010B</span></a></li><li data-words="small regulator ncp163 u0102 ncp163 power and charging "><a href="#ldo">Small regulator<span>NCP163</span></a></li><li data-words="small switching transistors pmz600une, two pieces q6200 q5401 pmz600une pmz600une power and charging "><a href="#smallfet">Small switching transistors<span>PMZ600UNE, two pieces</span></a></li></ul></section>
+      <section><h3>Mobile network, Wi-Fi, NFC and navigation</h3><ul><li data-words="5g modem snapdragon x55 u1601 sdx55m|psp547 mobile network, wi-fi, nfc and navigation lte 4g sim"><a href="#modem">5G modem<span>Snapdragon X55</span></a></li><li data-words="radio transceiver sdr865 u1301 sdr865|psp486 mobile network, wi-fi, nfc and navigation "><a href="#transceiver">Radio transceiver<span>SDR865</span></a></li><li data-words="mid- and high-band transmitter qm77048e u0700 qm77048e mobile network, wi-fi, nfc and navigation "><a href="#pa-mid">Mid- and high-band transmitter<span>QM77048E</span></a></li><li data-words="low-band transmitter qm77042 u0600 qm77042 mobile network, wi-fi, nfc and navigation "><a href="#pa-low">Low-band transmitter<span>QM77042</span></a></li><li data-words="multi-band transmitter vc7643 u0800 vc7643|63hm mobile network, wi-fi, nfc and navigation "><a href="#pa-multi">Multi-band transmitter<span>VC7643</span></a></li><li data-words="5g transmitter qm78200a u1901 qm78200a mobile network, wi-fi, nfc and navigation "><a href="#pa-n77">5G transmitter<span>QM78200A</span></a></li><li data-words="5g receivers qdm5577, three pieces u2000 u2001 u2002 qdm5577 qdm5577 qdm5577 mobile network, wi-fi, nfc and navigation "><a href="#rx-n77">5G receivers<span>QDM5577, three pieces</span></a></li><li data-words="envelope trackers qet5100, two pieces u0900 u0901 qet5100 qet5100 mobile network, wi-fi, nfc and navigation "><a href="#tracker">Envelope trackers<span>QET5100, two pieces</span></a></li><li data-words="low-noise amplifier qln5030 u1101 qln5030 mobile network, wi-fi, nfc and navigation "><a href="#lna">Low-noise amplifier<span>QLN5030</span></a></li><li data-words="second receiver qdm2310 u0506 qdm2310|lga28d mobile network, wi-fi, nfc and navigation "><a href="#rx-div">Second receiver<span>QDM2310</span></a></li><li data-words="wi-fi and bluetooth qca6391 u2400 qca6391|nsp265 mobile network, wi-fi, nfc and navigation wlan bt"><a href="#wifi">Wi-Fi and Bluetooth<span>QCA6391</span></a></li><li data-words="wi-fi amplifiers qm42391 and qm45391 u2500 u2501 qm42391 qm45391 mobile network, wi-fi, nfc and navigation "><a href="#wifi-fem">Wi-Fi amplifiers<span>QM42391 and QM45391</span></a></li><li data-words="nfc and secure chip sn100t u2200 sn100tuk1|b201aw mobile network, wi-fi, nfc and navigation pay tag google wallet"><a href="#nfc">NFC and secure chip<span>SN100T</span></a></li><li data-words="satellite amplifiers mxdln14tc, two pieces u2300 u2301 mxdln14tc mxdln14tc mobile network, wi-fi, nfc and navigation gps gnss galileo location"><a href="#gnss">Satellite amplifiers<span>MXDLN14TC, two pieces</span></a></li><li data-words="radio filters saw and ceramic filters fl0302 fl0304 fl0306 fl0401 fl0405 fl0406 fl0502 fl0507 fl0511 fl0512 fl0517 fl0523 fl0525 fl0527 fl0528 fl0601 fl0701 fl0702 fl0803 fl2104 fl2105 fl2300 fl2301 fl2333 fl2334 fl2506 fl2509 fl2510 fl2511 fl2512 fl2513 fl2514 fl7600 dpx252690 168l2200 168l2200 tpx255925 saffb2g35 saffb2g35 saffb2g59 sawfd1g84 saffb1g90 saffb2g59 saffb2g59 saffb1g90 dp2520 sawfd1g84 saffb2g59 d5fc773m0 d6da1g960 sayrv2g53 qm23341 dp2520 168l2200 saffb1g18 saffb1g56 saffb1g18 saffb1g56 lfb185g55 lfb185g55 qm22545 lfd181g58 lfd152g45 qm22545 lfd152g45 dp2520 mobile network, wi-fi, nfc and navigation "><a href="#filters">Radio filters<span>SAW and ceramic filters</span></a></li><li data-words="antenna switches and tuners eight types s0101 s0103 s0300 s0301 s0401 s0402 s0403 s0501 s0502 s0503 s0515 s0810 s1100 s1900 s1901 s2100 s2505 qm13346 qm13124c mxd8546c mxd8539s mxd8625eh qm11122a qm12114 mxd8625eh mxd8625eh mxd8625eh mxd8539s mxd8645m mxd8625eh qm12114 qm12114 qm11033a mxd8723e mobile network, wi-fi, nfc and navigation "><a href="#switches">Antenna switches and tuners<span>Eight types</span></a></li><li data-words="power coupler ldj18829m u2102 ldj18829m mobile network, wi-fi, nfc and navigation "><a href="#coupler">Power coupler<span>LDJ18829M</span></a></li></ul></section>
+      <section><h3>Sound</h3><ul><li data-words="audio codec wcd9380 u5800 wcd9380|fowpsp60 sound audio dac"><a href="#codec">Audio codec<span>WCD9380</span></a></li><li data-words="speaker amplifiers cs35l41b, two pieces u6001 u6005 cs35l41b cs35l41b sound audio sound"><a href="#amps">Speaker amplifiers<span>CS35L41B, two pieces</span></a></li><li data-words="usb-c audio switch fsa4480 s6000 fl6001 fsa4480 excx4ce sound "><a href="#usbaudio">USB-C audio switch<span>FSA4480</span></a></li><li data-words="top microphone s15ob381 u6002 s15ob381 sound "><a href="#topmic">Top microphone<span>S15OB381</span></a></li></ul></section>
+      <section><h3>Sensors, vibration and infrared</h3><ul><li data-words="motion sensor lsm6dso u6106 lsm6dso sensors, vibration and infrared gyroscope accelerometer"><a href="#motion">Motion sensor<span>LSM6DSO</span></a></li><li data-words="compass ak09918c u6202 ak09918c sensors, vibration and infrared magnetometer"><a href="#compass">Compass<span>AK09918C</span></a></li><li data-words="vibration driver aw8697 u5303 aw8697fcr sensors, vibration and infrared vibro"><a href="#haptics">Vibration driver<span>AW8697</span></a></li><li data-words="infrared led ir12-206c ds6200  sensors, vibration and infrared remote"><a href="#irled">Infrared LED<span>IR12-206C</span></a></li></ul></section>
+      <section><h3>Sockets and contacts</h3><ul><li data-words="main camera socket j6708, 30 contacts j6708  sockets and contacts "><a href="#sock-main">Main camera socket<span>J6708, 30 contacts</span></a></li><li data-words="ultrawide camera socket j6801, 24 contacts j6801  sockets and contacts "><a href="#sock-wide">Ultrawide camera socket<span>J6801, 24 contacts</span></a></li><li data-words="macro camera socket j6701, 24 contacts j6701  sockets and contacts "><a href="#sock-macro">Macro camera socket<span>J6701, 24 contacts</span></a></li><li data-words="selfie camera socket j6600, 24 contacts j6600  sockets and contacts "><a href="#sock-selfie">Selfie camera socket<span>J6600, 24 contacts</span></a></li><li data-words="display socket j6400, 50 contacts j6400  sockets and contacts "><a href="#sock-display">Display socket<span>J6400, 50 contacts</span></a></li><li data-words="lower board socket j6501, 40 contacts j6501  sockets and contacts "><a href="#sock-lower">Lower board socket<span>J6501, 40 contacts</span></a></li><li data-words="flash and sensor socket j6200, 10 contacts j6200  sockets and contacts "><a href="#sock-flash">Flash and sensor socket<span>J6200, 10 contacts</span></a></li><li data-words="fingerprint socket j6102, 10 contacts j6102  sockets and contacts "><a href="#sock-finger">Fingerprint socket<span>J6102, 10 contacts</span></a></li><li data-words="spring contacts for cables j6101 and j6201 j6101 j6201   sockets and contacts "><a href="#sock-volume">Spring contacts for cables<span>J6101 and J6201</span></a></li><li data-words="battery socket j5400, 8 contacts j5400  sockets and contacts "><a href="#battsocket">Battery socket<span>J5400, 8 contacts</span></a></li><li data-words="antenna cable sockets j0300, j0301 and j7600 j0300 j0301 j7600    sockets and contacts "><a href="#sock-coax">Antenna cable sockets<span>J0300, J0301 and J7600</span></a></li><li data-words="nfc contacts j2200 and j2201 j2200 j2201   sockets and contacts "><a href="#sock-nfc">NFC contacts<span>J2200 and J2201</span></a></li><li data-words="earpiece and sensor contacts j6005, j6006 and j6202 j6005 j6006 j6202    sockets and contacts "><a href="#sock-ear">Earpiece and sensor contacts<span>J6005, J6006 and J6202</span></a></li><li data-words="antenna contacts gold springs j0100 j0101 j0105 j0109 j0111 j0112 j0120 j0123 j0125 j0128 j0130 j0131 j0132 j0136 j0138 j0139 j0142 j0143 j0144 j0145 j0146 j0147 j7604                        sockets and contacts "><a href="#springs">Antenna contacts<span>Gold springs</span></a></li><li data-words="radio test sockets mm8030, eleven pieces j0102 j0106 j0110 j0113 j0124 j0127 j0129 j0133 j0135 j0137 j0141            sockets and contacts "><a href="#rftest">Radio test sockets<span>MM8030, eleven pieces</span></a></li></ul></section>
+      <div class="found" hidden><h3></h3><p class="refs"></p></div>
+      <div class="circuits"><h3>Small parts by circuit</h3><details data-page="3"><summary>Small antenna boards <span>3</span></summary><p class="refs"></p></details><details data-page="4"><summary>Antenna contacts and tuning <span>132</span></summary><p class="refs"></p></details><details data-page="5"><summary>Antenna switching and the lower antenna cable <span>32</span></summary><p class="refs"></p></details><details data-page="6"><summary>Receive paths <span>32</span></summary><p class="refs"></p></details><details data-page="7"><summary>Receive filters and switches <span>99</span></summary><p class="refs"></p></details><details data-page="8"><summary>Low-band 4G and 5G transmitter <span>54</span></summary><p class="refs"></p></details><details data-page="9"><summary>Mid- and high-band 4G and 5G transmitter <span>49</span></summary><p class="refs"></p></details><details data-page="10"><summary>2G and second transmitter <span>45</span></summary><p class="refs"></p></details><details data-page="11"><summary>Transmitter power supply <span>28</span></summary><p class="refs"></p></details><details data-page="12"><summary>Low-noise amplifiers <span>14</span></summary><p class="refs"></p></details><details data-page="13"><summary>Low-noise amplifiers <span>60</span></summary><p class="refs"></p></details><details data-page="14"><summary>Receiver links <span>16</span></summary><p class="refs"></p></details><details data-page="15"><summary>Radio transceiver <span>6</span></summary><p class="refs"></p></details><details data-page="16"><summary>Radio transceiver power <span>85</span></summary><p class="refs"></p></details><details data-page="18"><summary>5G modem <span>11</span></summary><p class="refs"></p></details><details data-page="19"><summary>5G modem power <span>43</span></summary><p class="refs"></p></details><details data-page="20"><summary>Modem power and master clock <span>41</span></summary><p class="refs"></p></details><details data-page="21"><summary>5G n77 and n78 transmitter <span>38</span></summary><p class="refs"></p></details><details data-page="22"><summary>5G n77 and n78 receivers <span>39</span></summary><p class="refs"></p></details><details data-page="23"><summary>5G n41 and antenna switch <span>43</span></summary><p class="refs"></p></details><details data-page="24"><summary>NFC <span>48</span></summary><p class="refs"></p></details><details data-page="25"><summary>Satellite navigation <span>23</span></summary><p class="refs"></p></details><details data-page="26"><summary>Wi-Fi and Bluetooth chip <span>21</span></summary><p class="refs"></p></details><details data-page="27"><summary>Wi-Fi and Bluetooth amplifiers <span>76</span></summary><p class="refs"></p></details><details data-page="28"><summary>Wi-Fi and Bluetooth power <span>29</span></summary><p class="refs"></p></details><details data-page="29"><summary>Wi-Fi and Bluetooth power <span>33</span></summary><p class="refs"></p></details><details data-page="30"><summary>Processor: clocks, storage and USB <span>9</span></summary><p class="refs"></p></details><details data-page="31"><summary>Processor: control pins <span>24</span></summary><p class="refs"></p></details><details data-page="32"><summary>Processor: control pins <span>4</span></summary><p class="refs"></p></details><details data-page="34"><summary>Processor: fast links <span>6</span></summary><p class="refs"></p></details><details data-page="35"><summary>Processor: CPU and GPU power <span>38</span></summary><p class="refs"></p></details><details data-page="36"><summary>Processor: memory and interface power <span>29</span></summary><p class="refs"></p></details><details data-page="37"><summary>Processor: core power <span>30</span></summary><p class="refs"></p></details><details data-page="39"><summary>Main power chip <span>11</span></summary><p class="refs"></p></details><details data-page="40"><summary>Main power chip: step-down converters <span>15</span></summary><p class="refs"></p></details><details data-page="41"><summary>Main power chip: CPU supply <span>10</span></summary><p class="refs"></p></details><details data-page="42"><summary>Main power chip: linear regulators <span>19</span></summary><p class="refs"></p></details><details data-page="43"><summary>Main power chip: control pins <span>1</span></summary><p class="refs"></p></details><details data-page="44"><summary>Second power chip <span>4</span></summary><p class="refs"></p></details><details data-page="45"><summary>Second power chip: GPU and memory supply <span>13</span></summary><p class="refs"></p></details><details data-page="46"><summary>Second power chip: step-down converters <span>9</span></summary><p class="refs"></p></details><details data-page="47"><summary>Second power chip: buck-boost and flash <span>12</span></summary><p class="refs"></p></details><details data-page="48"><summary>Second power chip: linear regulators <span>8</span></summary><p class="refs"></p></details><details data-page="49"><summary>Charging power chip <span>3</span></summary><p class="refs"></p></details><details data-page="50"><summary>Vibration motor driver <span>10</span></summary><p class="refs"></p></details><details data-page="51"><summary>33 W charge pump <span>22</span></summary><p class="refs"></p></details><details data-page="52"><summary>Charging and battery connection <span>26</span></summary><p class="refs"></p></details><details data-page="53"><summary>Storage <span>9</span></summary><p class="refs"></p></details><details data-page="55"><summary>Audio codec <span>21</span></summary><p class="refs"></p></details><details data-page="56"><summary>Speakers, headset switch and top microphone <span>67</span></summary><p class="refs"></p></details><details data-page="57"><summary>Motion sensor, fingerprint and volume keys <span>17</span></summary><p class="refs"></p></details><details data-page="58"><summary>Flash, compass, infrared and light sensor <span>23</span></summary><p class="refs"></p></details><details data-page="59"><summary>Display power and connector <span>43</span></summary><p class="refs"></p></details><details data-page="60"><summary>Lower board connector <span>5</span></summary><p class="refs"></p></details><details data-page="61"><summary>Selfie camera <span>8</span></summary><p class="refs"></p></details><details data-page="62"><summary>Main and macro cameras <span>21</span></summary><p class="refs"></p></details><details data-page="63"><summary>Ultrawide camera <span>8</span></summary><p class="refs"></p></details><details data-page="64"><summary>Camera power <span>15</span></summary><p class="refs"></p></details><details data-page="65"><summary>Test points and shields <span>3</span></summary><p class="refs"></p></details></div>
+    </nav>
+    <div class="bench">
+      <canvas aria-label="3D view of the phone. Every part is also in the list." role="img"></canvas>
+      <div class="views" role="group" aria-label="View"><button type="button" data-view="phone">Whole phone</button><button type="button" data-view="board:1">Board, camera side</button><button type="button" data-view="board:-1">Board, screen side</button><button type="button" data-view="alone" disabled>On its own</button></div>
+      <label class="open">Closed <input type="range" min="0" max="1" step="0.01" value="1" aria-label="Open the phone"> Open</label>
+      <div class="zoom" role="group" aria-label="Zoom"><button type="button" value="0.7" aria-label="Closer">+</button><button type="button" value="1.4" aria-label="Further away">−</button></div>
+      <span class="tip" hidden></span><span class="size" hidden></span><span class="size" hidden></span>
+    </div>
+    <div class="about">
+      <div id="welcome"><article>
+        <h1>Inside the POCO F3</h1>
+        <p>Tap a part to see what it is for, its specs and what it is connected to. Drag to turn the phone.</p>
+        <p>There are 79 descriptions of the main parts and chips. All 1,643 small parts on the motherboard can be opened too: choose a side of the board and tap one, or search for its value.</p>
+        <p class="note">The motherboard follows the phone's circuit drawings. The other parts are modeled from photos, so their small details are approximate.</p>
+        <p class="refs"><a href="#soc">Snapdragon 870</a><a href="#chargepump">33 W charge pump</a><a href="#camera-main">Main camera</a><a href="#battery">Battery</a><a href="#modem">5G modem</a></p>
+      </article></div>
+      <article id="screen">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Screen</h2>
+        <p class="short">AMOLED panel</p>
+        <p>The AMOLED panel with its touch layer and cover glass. Every pixel makes its own light, so black areas are simply off. The picture arrives over four fast data pairs, and touches go back over a separate link.</p>
+        <dl><div><dt>Resolution</dt><dd>2400 x 1080, 20:9</dd></div><div><dt>Refresh rate</dt><dd>120 Hz</dd></div><div><dt>Touch sampling</dt><dd>360 Hz</dd></div><div><dt>Brightness</dt><dd>900 nits high-brightness mode, 1300 nits peak</dd></div><div><dt>Contrast</dt><dd>5,000,000:1</dd></div><div><dt>HDR</dt><dd>HDR10+</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Screen</b><ul><li><span>picture, 4 lanes</span><a href="#soc">Snapdragon 870</a></li><li><span>plugs into</span><a href="#displaycable">Display cable and SIM reader</a></li><li><span>pixel supplies</span><a href="#displaypower">Screen power chip</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.mi.com/tr/product/poco-f3/specs" rel="nofollow">mi.com</a></details>
+      </article>
+      <article id="frame">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Frame</h2>
+        <p class="short">Metal middle frame</p>
+        <p>Everything is screwed or glued to it. It keeps the phone stiff, holds the keys and carries heat away from the board and the battery.</p>
+        <dl><div><dt>Dimensions</dt><dd>163.7 x 76.4 x 7.8 mm</dd></div><div><dt>Weight</dt><dd>196 g</dd></div><div><dt>Glass</dt><dd>Corning Gorilla Glass 5</dd></div><div><dt>Protection rating</dt><dd>None listed by Xiaomi</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Frame</b><ul><li><span>screws</span><a href="#board">Motherboard</a></li><li><span>glued in</span><a href="#battery">Battery</a></li><li><span>glued on</span><a href="#screen">Screen</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.notebookcheck.net/Xiaomi-Poco-F3.534472.0.html" rel="nofollow">notebookcheck.net</a></details>
+      </article>
+      <article id="keys">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Side keys</h2>
+        <p class="short">Volume bar and power key</p>
+        <p>The volume bar presses two small switches on its own cable. The power key below it has the fingerprint sensor under its surface.</p>
+        <dl><div><dt>Position</dt><dd>Side-mounted</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Side keys</b><ul><li><span>volume switches</span><a href="#volumecable">Volume key cable</a></li><li><span>fingerprint and power</span><a href="#powercable">Fingerprint and power cable</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a></details>
+      </article>
+      <article id="back">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Back cover</h2>
+        <p class="short">Rear glass</p>
+        <p>Closes the phone. Pads on its inner side press the cables down and seal the camera openings against dust.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Back cover</b><ul><li><span>glued on</span><a href="#frame">Frame</a></li><li><span>camera window</span><a href="#cameraglass">Camera glass</a></li></ul></div>
+      </article>
+      <article id="cameraglass">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Camera glass</h2>
+        <p class="short">Rear camera window</p>
+        <p>The raised window in front of the three rear cameras, the flash and a microphone.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Camera glass</b><ul><li><span>in front of</span><a href="#camera-main">Main camera</a></li><li><span>in front of</span><a href="#camera-macro">Macro camera</a></li><li><span>in front of</span><a href="#camera-wide">Ultrawide camera</a></li><li><span>in front of</span><a href="#flash">Flash and light sensor</a></li></ul></div>
+      </article>
+      <article id="board">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Motherboard</h2>
+        <p class="short">Main circuit board</p>
+        <p>The computer itself. The processor, storage and modem sit on the side facing the screen; the power chips, NFC and sound are on the side facing you when the back is off. Tap any part on it to read about that part.</p>
+        <dl><div><dt>Made for this phone</dt><dd>K11A, December 2020 design</dd></div><div><dt>Parts fitted</dt><dd>about 1,520, on two sides</dd></div><div><dt>Size</dt><dd>about 68 × 45 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Motherboard</b><ul><li><span>processor</span><a href="#soc">Snapdragon 870</a></li><li><span>power</span><a href="#battery">Battery</a></li><li><span>charging and USB</span><a href="#usbboard">USB-C board</a></li><li><span>picture</span><a href="#screen">Screen</a></li></ul></div>
+      </article>
+      <article id="battery">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Battery</h2>
+        <p class="short">BM4Y</p>
+        <p>A flat lithium polymer cell. A small circuit under its top edge cuts it off if it is charged too far, drained too deep or shorted. Two extra thin wires let the charger measure the exact cell voltage, which fast charging depends on.</p>
+        <dl><div><dt>Capacity</dt><dd>4520 mAh typical</dd></div><div><dt>Charging</dt><dd>33 W wired</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Battery</b><ul><li><span>charge and measure</span><a href="#charger">Charger and fuel gauge</a></li><li><span>fast charging</span><a href="#chargepump">33 W charge pump</a></li><li><span>plugs into</span><a href="#battsocket">Battery socket</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.notebookcheck.net/Xiaomi-Poco-F3.534472.0.html" rel="nofollow">notebookcheck.net</a></details>
+      </article>
+      <article id="camera-main">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Main camera</h2>
+        <p class="short">Sony IMX582</p>
+        <p>The camera behind most photos. A tiny motor moves the lens to focus. By default it joins four pixels into one, which gives cleaner 12 MP pictures.</p>
+        <dl><div><dt>Resolution</dt><dd>48 MP</dd></div><div><dt>Aperture</dt><dd>f/1.79</dd></div><div><dt>Pixel size</dt><dd>0.8 µm, 1.6 µm combined 4-in-1</dd></div><div><dt>Sensor size</dt><dd>1/2 inch</dd></div><div><dt>Link to the processor</dt><dd>C-PHY</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Main camera</b><ul><li><span>picture data</span><a href="#soc">Snapdragon 870</a></li><li><span>four supplies</span><a href="#campower">Camera power chip</a></li><li><span>plugs into</span><a href="#sock-main">Main camera socket</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.mi.com/tr/product/poco-f3/specs" rel="nofollow">mi.com</a><a href="https://www.notebookcheck.net/Xiaomi-Redmi-K40.534670.0.html" rel="nofollow">notebookcheck.net</a></details>
+      </article>
+      <article id="camera-wide">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Ultrawide camera</h2>
+        <p class="short">Sony IMX355</p>
+        <p>Fits more into the picture. It has no focus motor: everything from close up to far away is sharp enough.</p>
+        <dl><div><dt>Resolution</dt><dd>8 MP</dd></div><div><dt>Aperture</dt><dd>f/2.2</dd></div><div><dt>Field of view</dt><dd>119°</dd></div><div><dt>Pixel size</dt><dd>1.12 µm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Ultrawide camera</b><ul><li><span>picture data, 4 lanes</span><a href="#soc">Snapdragon 870</a></li><li><span>sensor supply</span><a href="#campower">Camera power chip</a></li><li><span>plugs into</span><a href="#sock-wide">Ultrawide camera socket</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a></details>
+      </article>
+      <article id="camera-macro">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Macro camera</h2>
+        <p class="short">Samsung S5K5E9</p>
+        <p>For small things a few centimetres away. Unlike most macro cameras it can focus.</p>
+        <dl><div><dt>Resolution</dt><dd>5 MP</dd></div><div><dt>Aperture</dt><dd>f/2.4</dd></div><div><dt>Focus</dt><dd>Autofocus from 3 to 7 cm</dd></div><div><dt>Pixel size</dt><dd>1.12 µm</dd></div><div><dt>Sensor size</dt><dd>1/5 inch</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Macro camera</b><ul><li><span>picture data, 2 lanes</span><a href="#soc">Snapdragon 870</a></li><li><span>sensor supply</span><a href="#campower">Camera power chip</a></li><li><span>plugs into</span><a href="#sock-macro">Macro camera socket</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.notebookcheck.net/Xiaomi-Redmi-K40.534670.0.html" rel="nofollow">notebookcheck.net</a></details>
+      </article>
+      <article id="selfie">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Selfie camera</h2>
+        <p class="short">Samsung S5K3T2</p>
+        <p>Looks through the small hole in the screen.</p>
+        <dl><div><dt>Resolution</dt><dd>20 MP</dd></div><div><dt>Aperture</dt><dd>f/2.45</dd></div><div><dt>Pixel size</dt><dd>0.8 µm</dd></div><div><dt>Sensor size</dt><dd>1/3.4 inch</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Selfie camera</b><ul><li><span>picture data, 4 lanes</span><a href="#soc">Snapdragon 870</a></li><li><span>sensor supply</span><a href="#campower">Camera power chip</a></li><li><span>plugs into</span><a href="#sock-selfie">Selfie camera socket</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.notebookcheck.net/Xiaomi-Redmi-K40.534670.0.html" rel="nofollow">notebookcheck.net</a></details>
+      </article>
+      <article id="flash">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Flash and light sensor</h2>
+        <p class="short">On the board cover</p>
+        <p>One LED lights the scene. The small sensor beside it measures the light, and a microphone next to the cameras records sound for video.</p>
+        <dl><div><dt>LED current</dt><dd>up to 1.5 A</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Flash and light sensor</b><ul><li><span>LED current</span><a href="#pm8150a">Second power chip</a></li><li><span>microphone</span><a href="#codec">Audio codec</a></li><li><span>plugs into</span><a href="#sock-flash">Flash and sensor socket</a></li></ul></div>
+      </article>
+      <article id="earpiece">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Earpiece</h2>
+        <p class="short">Upper speaker</p>
+        <p>The speaker for calls. In music and games it also plays the second stereo channel. Its springy gold contacts press on the board, so it needs no plug.</p>
+        <dl><div><dt>Layout</dt><dd>Dual speakers, stereo</dd></div><div><dt>Audio support</dt><dd>Dolby Atmos and Hi-Res Audio certification</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Earpiece</b><ul><li><span>amplified sound</span><a href="#amps">Speaker amplifiers</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://m.gsmarena.com/poco_f3-review-2248p2.php" rel="nofollow">m.gsmarena.com</a></details>
+      </article>
+      <article id="speaker">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Loudspeaker</h2>
+        <p class="short">Lower speaker module</p>
+        <p>The main speaker in its own sealed box, which gives it more bass. The box also carries an antenna, which is why a thin black cable runs to the board.</p>
+        <dl><div><dt>Layout</dt><dd>Dual speakers, stereo</dd></div><div><dt>Audio support</dt><dd>Dolby Atmos and Hi-Res Audio certification</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Loudspeaker</b><ul><li><span>amplified sound</span><a href="#amps">Speaker amplifiers</a></li><li><span>contacts</span><a href="#usbboard">USB-C board</a></li><li><span>antenna</span><a href="#coax">Antenna cables</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://m.gsmarena.com/poco_f3-review-2248p2.php" rel="nofollow">m.gsmarena.com</a></details>
+      </article>
+      <article id="motor">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Vibration motor</h2>
+        <p class="short">Linear motor</p>
+        <p>A weight on a spring moves back and forth, driven at the frequency where it swings best. That makes short, clean taps possible.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Vibration motor</b><ul><li><span>drive signal</span><a href="#haptics">Vibration driver</a></li><li><span>contacts</span><a href="#usbboard">USB-C board</a></li></ul></div>
+      </article>
+      <article id="usbboard">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>USB-C board</h2>
+        <p class="short">Charging board</p>
+        <p>Carries the USB-C port, the main microphone and an antenna socket. Charging current, USB data and sound for the loudspeaker all pass through it.</p>
+        <dl><div><dt>USB</dt><dd>2.0, the faster USB 3 lines are not connected</dd></div><div><dt>Connector to the board</dt><dd>40 contacts</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>USB-C board</b><ul><li><span>plugs into</span><a href="#maincable">Main cable</a></li><li><span>up to 33 W</span><a href="#chargepump">33 W charge pump</a></li><li><span>USB and headset</span><a href="#usbaudio">USB-C audio switch</a></li><li><span>sound</span><a href="#speaker">Loudspeaker</a></li><li><span>drive signal</span><a href="#motor">Vibration motor</a></li></ul></div>
+      </article>
+      <article id="maincable">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Main cable</h2>
+        <p class="short">MAIN to SUB</p>
+        <p>Joins the motherboard at the top to the charging board at the bottom, across the battery. It is marked MAIN at one end and SUB at the other.</p>
+        <dl><div><dt>Contacts</dt><dd>40</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Main cable</b><ul><li><span>plugs into</span><a href="#sock-lower">Lower board socket</a></li><li><span>plugs into</span><a href="#usbboard">USB-C board</a></li></ul></div>
+      </article>
+      <article id="displaycable">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Display cable and SIM reader</h2>
+        <p class="short">One flexible board</p>
+        <p>Brings the picture down to the screen&#x27;s connector at the lower edge. The reader for both SIM cards sits on the same cable.</p>
+        <dl><div><dt>Contacts</dt><dd>50</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Display cable and SIM reader</b><ul><li><span>plugs into</span><a href="#sock-display">Display socket</a></li><li><span>picture and touch</span><a href="#screen">Screen</a></li><li><span>reads the cards</span><a href="#simtray">SIM tray</a></li><li><span>SIM cards</span><a href="#modem">5G modem</a></li></ul></div>
+      </article>
+      <article id="simtray">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>SIM tray</h2>
+        <p class="short">Two nano-SIM cards</p>
+        <p>Holds one card on each side. There is no memory card slot: the processor&#x27;s memory card pins are left unconnected.</p>
+        <dl><div><dt>SIM</dt><dd>Dual SIM</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>SIM tray</b><ul><li><span>reader</span><a href="#displaycable">Display cable and SIM reader</a></li></ul></div>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a></details>
+      </article>
+      <article id="powercable">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Fingerprint and power cable</h2>
+        <p class="short">Orange cable beside the battery</p>
+        <p>Plugs into the top of the motherboard, just below the ultrawide camera. It carries the fingerprint image and the signal of the power key.</p>
+        <dl><div><dt>Contacts</dt><dd>10</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Fingerprint and power cable</b><ul><li><span>key and sensor</span><a href="#keys">Side keys</a></li><li><span>plugs into</span><a href="#sock-finger">Fingerprint socket</a></li><li><span>fingerprint, SPI</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+      </article>
+      <article id="volumecable">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Volume key cable</h2>
+        <p class="short">Black cable on the frame</p>
+        <p>Lies under the motherboard with its gold pads facing up. Four spring contacts on the board press onto them, so there is no plug.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Volume key cable</b><ul><li><span>two switches</span><a href="#keys">Side keys</a></li><li><span>spring contacts</span><a href="#sock-volume">Spring contacts for cables</a></li><li><span>key signals</span><a href="#pm8250">Main power chip</a></li></ul></div>
+      </article>
+      <article id="antennaboard">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Lower antenna board</h2>
+        <p class="short">Small board at the lower left</p>
+        <p>Splits one antenna cable into two bands and passes each to its antenna in the frame.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Lower antenna board</b><ul><li><span>radio signal</span><a href="#coax">Antenna cables</a></li></ul></div>
+      </article>
+      <article id="coax">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Antenna cables</h2>
+        <p class="short">White and black</p>
+        <p>Shielded cables that carry radio signals between the board and the antennas at the bottom. Ordinary tracks would lose too much on the way.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Antenna cables</b><ul><li><span>plugs into</span><a href="#sock-coax">Antenna cable sockets</a></li><li><span>lower antennas</span><a href="#antennaboard">Lower antenna board</a></li><li><span>speaker box antenna</span><a href="#speaker">Loudspeaker</a></li></ul></div>
+      </article>
+      <article id="cover">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Board cover</h2>
+        <p class="short">Plastic cover with antennas</p>
+        <p>Eleven screws press it onto the motherboard and hold the plugs in place. Antennas are formed on its surface, and the NFC coil sits in the middle.</p>
+        <dl><div><dt>Screws</dt><dd>11</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Board cover</b><ul><li><span>NFC coil</span><a href="#nfc">NFC and secure chip</a></li><li><span>antenna contacts</span><a href="#board">Motherboard</a></li></ul></div>
+      </article>
+      <article id="graphite">
+        <p class="kind">The phone, layer by layer</p>
+        <h2>Graphite sheet</h2>
+        <p class="short">Heat spreader</p>
+        <p>Black graphite spreads heat sideways very well. It takes the heat of the chips and shares it over a much larger area, down to the battery.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Graphite sheet</b><ul><li><span>heat</span><a href="#board">Motherboard</a></li></ul></div>
+      </article>
+      <article id="soc">
+        <p class="kind">Processor and storage</p>
+        <h2>Snapdragon 870</h2>
+        <p class="short">SM8250</p>
+        <p>Runs Android, the apps, the graphics, the cameras and the AI functions. The working memory is stacked on top in the same package, so the two are only a fraction of a millimetre apart.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>CPU</dt><dd>Eight Kryo 585 cores, up to 3.2 GHz</dd></div><div><dt>Core layout</dt><dd>1x 3.2 GHz, 3x 2.42 GHz, 4x 1.8 GHz</dd></div><div><dt>Graphics</dt><dd>Adreno 650</dd></div><div><dt>Process</dt><dd>7 nm</dd></div><div><dt>Memory type in this phone</dt><dd>LPDDR5</dd></div><div><dt>Contacts</dt><dd>1,099</dd></div><div><dt>Size</dt><dd>14.2 × 12.6 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Snapdragon 870</b><ul><li><span>two UFS lanes</span><a href="#storage">Storage</a></li><li><span>PCIe</span><a href="#modem">5G modem</a></li><li><span>PCIe and UART</span><a href="#wifi">Wi-Fi and Bluetooth</a></li><li><span>CPU supplies</span><a href="#pm8250">Main power chip</a></li><li><span>GPU supply</span><a href="#pm8150a">Second power chip</a></li><li><span>4 lanes</span><a href="#screen">Screen</a></li><li><span>C-PHY</span><a href="#camera-main">Main camera</a></li><li><span>SoundWire</span><a href="#codec">Audio codec</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U3100">U3100</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.qualcomm.com/media/documents/files/snapdragon-870-5g-mobile-platform-product-brief.pdf" rel="nofollow">qualcomm.com</a><a href="https://www.phonemore.com/processors/qualcomm/snapdragon-870-sm8250-ac/" rel="nofollow">phonemore.com</a><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a></details>
+      </article>
+      <article id="storage">
+        <p class="kind">Processor and storage</p>
+        <h2>Storage</h2>
+        <p class="short">Samsung UFS</p>
+        <p>Android, your apps and your photos live here. They stay when the phone is off.</p>
+        <dl><div><dt>Maker</dt><dd>Samsung</dd></div><div><dt>Type</dt><dd>UFS flash storage</dd></div><div><dt>Phone storage standard</dt><dd>UFS 3.1</dd></div><div><dt>Phone storage options</dt><dd>128 GB or 256 GB</dd></div><div><dt>Link</dt><dd>two lanes in each direction</dd></div><div><dt>Supplies</dt><dd>3.0 V and 1.2 V</dd></div><div><dt>Size</dt><dd>13.2 × 11.7 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Storage</b><ul><li><span>two UFS lanes</span><a href="#soc">Snapdragon 870</a></li><li><span>3.0 V and 1.2 V</span><a href="#pm8250">Main power chip</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U5600">U5600</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.mi.com/my/product/poco-f3/specs/" rel="nofollow">mi.com</a><a href="https://www.notebookcheck.net/Xiaomi-Poco-F3.534472.0.html" rel="nofollow">notebookcheck.net</a></details>
+      </article>
+      <article id="modem">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>5G modem</h2>
+        <p class="short">Snapdragon X55</p>
+        <p>Turns data and calls into radio signals and back. The Snapdragon 870 has no modem of its own, so this second large chip talks to it over PCIe.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Peak download (platform)</dt><dd>Up to 7.5 Gbps</dd></div><div><dt>Peak upload (platform)</dt><dd>Up to 2.5 Gbps</dd></div><div><dt>Process</dt><dd>7 nm (TSMC)</dd></div><div><dt>Contacts</dt><dd>547</dd></div><div><dt>Size</dt><dd>8.0 × 9.7 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>5G modem</b><ul><li><span>PCIe</span><a href="#soc">Snapdragon 870</a></li><li><span>digital radio link</span><a href="#transceiver">Radio transceiver</a></li><li><span>its own supplies</span><a href="#pmx55">Modem power chip</a></li><li><span>two SIM cards</span><a href="#displaycable">Display cable and SIM reader</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U1601">U1601</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.qualcomm.com/products/technology/modems/snapdragon-x55-5g-modem" rel="nofollow">qualcomm.com</a><a href="https://www.techinsights.com/ja/node/31194" rel="nofollow">techinsights.com</a><a href="https://hothardware.com/news/qualcomm-snapdragon-x55-5g-modem" rel="nofollow">hothardware.com</a></details>
+      </article>
+      <article id="transceiver">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Radio transceiver</h2>
+        <p class="short">SDR865</p>
+        <p>Stands between the digital modem and the analog radio world. It moves signals up to the frequency of each band, and brings received ones down again. It also takes in the satellite signals for navigation.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Pairs with</dt><dd>SDX55 modem family</dd></div><div><dt>mmWave</dt><dd>Needs a companion chip (SMR526)</dd></div><div><dt>Contacts</dt><dd>486</dd></div><div><dt>Size</dt><dd>9.4 × 7.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Radio transceiver</b><ul><li><span>digital radio link</span><a href="#modem">5G modem</a></li><li><span>4G and 5G</span><a href="#pa-mid">Mid- and high-band transmitter</a></li><li><span>4G and 5G</span><a href="#pa-low">Low-band transmitter</a></li><li><span>5G n77, n78</span><a href="#pa-n77">5G transmitter</a></li><li><span>satellites</span><a href="#gnss">Satellite amplifiers</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U1301">U1301</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://cdn.shopify.com/s/files/1/0246/6129/5209/files/tc-n-1130.1__TurboX_T55_SOM_Product_Brief_V3.1.pdf" rel="nofollow">cdn.shopify.com</a></details>
+      </article>
+      <article id="pa-mid">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Mid- and high-band transmitter</h2>
+        <p class="short">QM77048E</p>
+        <p>Amplifies what the phone sends on the middle and high mobile bands, and pre-amplifies what it receives there.</p>
+        <dl><div><dt>Maker</dt><dd>Qorvo</dd></div><div><dt>Bands</dt><dd>Mid and high band</dd></div><div><dt>Networks</dt><dd>3G, 4G and 5G</dd></div><div><dt>Built in</dt><dd>Low-noise amplifiers and antenna switches</dd></div><div><dt>Size</dt><dd>6.6 × 8.7 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Mid- and high-band transmitter</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li><li><span>variable supply</span><a href="#tracker">Envelope trackers</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U0700">U0700</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.qorvo.com/products/p/QM77048" rel="nofollow">qorvo.com</a><a href="https://www.avnet.com/americas/product/qorvo/qm77048etr13/evolve-116927143" rel="nofollow">avnet.com</a></details>
+      </article>
+      <article id="pa-low">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Low-band transmitter</h2>
+        <p class="short">QM77042</p>
+        <p>The amplifier for the low mobile bands, which reach far and pass through walls best. It also handles 2G.</p>
+        <dl><div><dt>Maker</dt><dd>Qorvo</dd></div><div><dt>Size</dt><dd>6.1 × 7.7 mm</dd></div></dl>
+        <p class="note">The maker publishes no figures for this part.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Low-band transmitter</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li><li><span>variable supply</span><a href="#tracker">Envelope trackers</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U0600">U0600</a></p>
+      </article>
+      <article id="pa-multi">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Multi-band transmitter</h2>
+        <p class="short">VC7643</p>
+        <p>A further amplifier for the middle and high bands, among them bands 1, 3, 7, 40 and 41. With two transmitters the phone can use a 4G and a 5G band at the same time.</p>
+        <dl><div><dt>Maker</dt><dd>Vanchip</dd></div><div><dt>Type</dt><dd>Multi-mode, multi-band power amplifier</dd></div><div><dt>Inside</dt><dd>Three chips wire-bonded in one package</dd></div><div><dt>Size</dt><dd>6.9 × 4.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Multi-band transmitter</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li><li><span>variable supply</span><a href="#tracker">Envelope trackers</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U0800">U0800</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://techinsights.com/ja/node/52404" rel="nofollow">techinsights.com</a><a href="https://www.techinsights.com/blog/vanchip-vc7643-63h-multi-mode-multi-band-mmmb-power-amplifier-pam-module-architecture-analysis" rel="nofollow">techinsights.com</a></details>
+      </article>
+      <article id="pa-n77">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>5G transmitter</h2>
+        <p class="short">QM78200A</p>
+        <p>Sends and receives on 5G bands n77 and n78, around 3.5 GHz.</p>
+        <dl><div><dt>Maker</dt><dd>Qorvo</dd></div><div><dt>Band</dt><dd>5G n77</dd></div><div><dt>Status</dt><dd>Base part QM78200 discontinued, notice dated February 2021</dd></div><div><dt>Size</dt><dd>3.0 × 5.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>5G transmitter</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li><li><span>further receivers</span><a href="#rx-n77">5G receivers</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U1901">U1901</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.qorvo.com/products/p/QM78200" rel="nofollow">qorvo.com</a></details>
+      </article>
+      <article id="rx-n77">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>5G receivers</h2>
+        <p class="short">QDM5577, three pieces</p>
+        <p>Three more receivers for n77 and n78. With the transmitter chip they make four receive paths, and more paths mean more speed.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div></dl>
+        <p class="note">The maker publishes no figures for this part.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>5G receivers</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li><li><span>works with</span><a href="#pa-n77">5G transmitter</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U2000">U2000 · QDM5577</a><a href="#U2001">U2001 · QDM5577</a><a href="#U2002">U2002 · QDM5577</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.qualcomm.com/modems/rf" rel="nofollow">qualcomm.com</a></details>
+      </article>
+      <article id="tracker">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Envelope trackers</h2>
+        <p class="short">QET5100, two pieces</p>
+        <p>A radio amplifier wastes power whenever its supply is higher than the signal needs. These chips follow the signal and adjust the supply millions of times a second. One serves 4G, the other 5G.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Function</dt><dd>4G/5G envelope tracking</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Envelope trackers</b><ul><li><span>variable supply</span><a href="#pa-mid">Mid- and high-band transmitter</a></li><li><span>variable supply</span><a href="#pa-low">Low-band transmitter</a></li><li><span>signal shape</span><a href="#transceiver">Radio transceiver</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U0900">U0900 · QET5100</a><a href="#U0901">U0901 · QET5100</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://techinsights.com/blog/preview-qualcomms-7th-generation-4g5g-envelope-tracker-qet7100" rel="nofollow">techinsights.com</a><a href="https://www.rfwireless-world.com/app-notes/amplifiers/qualcomm-envelope-power-tracker-pa-manufacturers" rel="nofollow">rfwireless-world.com</a></details>
+      </article>
+      <article id="lna">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Low-noise amplifier</h2>
+        <p class="short">QLN5030</p>
+        <p>Makes very weak received signals stronger before anything can add noise to them.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Not fitted</dt><dd>two more places on the board are empty</dd></div><div><dt>Size</dt><dd>2.5 × 2.5 mm</dd></div></dl>
+        <p class="note">The maker publishes no figures for this part.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Low-noise amplifier</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U1101">U1101</a></p>
+      </article>
+      <article id="rx-div">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Second receiver</h2>
+        <p class="short">QDM2310</p>
+        <p>The receive side of a second antenna. When your hand covers one antenna, the other keeps the connection.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Function</dt><dd>Diversity receive module</dd></div><div><dt>Also found in</dt><dd>Xiaomi Mi 11</dd></div><div><dt>Size</dt><dd>3.8 × 3.2 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Second receiver</b><ul><li><span>radio signal</span><a href="#transceiver">Radio transceiver</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U0506">U0506</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://ifixit.com/Guide/edit/141047/283106" rel="nofollow">ifixit.com</a><a href="https://www.slideshare.net/slideshow/rf-frontend-module-comparison-2021-vol-2-focus-on-5g-chipset/246189084" rel="nofollow">slideshare.net</a></details>
+      </article>
+      <article id="wifi">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Wi-Fi and Bluetooth</h2>
+        <p class="short">QCA6391</p>
+        <p>Two radios in one chip. Wi-Fi uses PCIe to the processor because it is fast; Bluetooth uses a slower serial link.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Wi-Fi</dt><dd>Wi-Fi 6 (802.11ax), 2x2 antennas</dd></div><div><dt>Bluetooth</dt><dd>5.1</dd></div><div><dt>Wi-Fi link to processor</dt><dd>PCIe</dd></div><div><dt>Bluetooth link</dt><dd>UART / PCM</dd></div><div><dt>Contacts</dt><dd>265</dd></div><div><dt>Size</dt><dd>6.9 × 6.9 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Wi-Fi and Bluetooth</b><ul><li><span>PCIe and UART</span><a href="#soc">Snapdragon 870</a></li><li><span>2.4 and 5 GHz</span><a href="#wifi-fem">Wi-Fi amplifiers</a></li><li><span>avoids clashes</span><a href="#modem">5G modem</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U2400">U2400</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.techinsights.com/ja/node/31234" rel="nofollow">techinsights.com</a><a href="https://fn-link.en.made-in-china.com/product/awGTfAScsbht/China-QCA6391-QCA1064-WiFi-6-Module-8291M-PR-Wi-Fi-Dual-band-2X2-11ax-Bluetooth-5-1.html" rel="nofollow">fn-link.en.made-in-china.com</a></details>
+      </article>
+      <article id="wifi-fem">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Wi-Fi amplifiers</h2>
+        <p class="short">QM42391 and QM45391</p>
+        <p>One module amplifies 2.4 GHz Wi-Fi and Bluetooth, the other 5 GHz Wi-Fi. Each serves two antennas.</p>
+        <dl><div><dt>QM42391</dt><dd>2.4 GHz</dd></div><div><dt>QM45391</dt><dd>5 GHz</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Wi-Fi amplifiers</b><ul><li><span>radio signal</span><a href="#wifi">Wi-Fi and Bluetooth</a></li><li><span>antenna filters</span><a href="#filters">Radio filters</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U2500">U2500 · QM42391</a><a href="#U2501">U2501 · QM45391</a></p>
+      </article>
+      <article id="nfc">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>NFC and secure chip</h2>
+        <p class="short">SN100T</p>
+        <p>Reads tags and lets the phone act as a bank card. Keys for payments are kept in a separate protected part of the chip. Two spring contacts connect it to the coil in the board cover.</p>
+        <dl><div><dt>Maker</dt><dd>NXP</dd></div><div><dt>Family</dt><dd>SN100x</dd></div><div><dt>On one die</dt><dd>NFC controller, secure element and power management</dd></div><div><dt>Secure element</dt><dd>Flash-based secure microcontroller</dd></div><div><dt>Links</dt><dd>I²C for NFC, SPI for the secure part</dd></div><div><dt>Size</dt><dd>3.6 × 3.0 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>NFC and secure chip</b><ul><li><span>I²C and SPI</span><a href="#soc">Snapdragon 870</a></li><li><span>coil</span><a href="#cover">Board cover</a></li><li><span>spring contacts</span><a href="#sock-nfc">NFC contacts</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U2200">U2200</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://commoncriteriaportal.org/nfs/ccpfiles/files/epfiles/NSCIB-CC-2400058-02-CR.pdf" rel="nofollow">commoncriteriaportal.org</a><a href="https://sec-certs.org/cc/9f35480e81118eb2/target.txt" rel="nofollow">sec-certs.org</a></details>
+      </article>
+      <article id="gnss">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Satellite amplifiers</h2>
+        <p class="short">MXDLN14TC, two pieces</p>
+        <p>Signals from navigation satellites are far weaker than anything else the phone receives. Each of these lifts one band, L1 and L5, before the transceiver.</p>
+        <dl><div><dt>Maker</dt><dd>Maxscend</dd></div><div><dt>Function (MXDLN14TP)</dt><dd>Dual-band GPS / GLONASS amplifier</dd></div><div><dt>Supply (MXDLN14TP)</dt><dd>1.6 to 3.6 V</dd></div><div><dt>Package (MXDLN14TP)</dt><dd>6-pin LGA, 0.7 x 1.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Satellite amplifiers</b><ul><li><span>L1 and L5</span><a href="#transceiver">Radio transceiver</a></li><li><span>band filters</span><a href="#filters">Radio filters</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U2300">U2300 · MXDLN14TC</a><a href="#U2301">U2301 · MXDLN14TC</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://lcsc.com/product-detail/Low-Noise-Amplifiers-LNA-RF_Maxscend-MXDLN14TP_C462320.html" rel="nofollow">lcsc.com</a><a href="https://static.chipdip.ru/lib/486/DOC014486388.pdf" rel="nofollow">static.chipdip.ru</a></details>
+      </article>
+      <article id="filters">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Radio filters</h2>
+        <p class="short">SAW and ceramic filters</p>
+        <p>Each lets one slice of the radio spectrum through and stops the rest. Without them a strong neighbouring band would drown the wanted signal.</p>
+        <dl><div><dt>On this board</dt><dd>33 filters and band splitters</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Radio filters</b><ul><li><span>clean bands</span><a href="#transceiver">Radio transceiver</a></li><li><span>antenna paths</span><a href="#switches">Antenna switches and tuners</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#FL0302">FL0302 · DPX252690</a><a href="#FL0304">FL0304 · 168L2200</a><a href="#FL0306">FL0306 · 168L2200</a><a href="#FL0401">FL0401 · TPX255925</a><a href="#FL0405">FL0405 · SAFFB2G35</a><a href="#FL0406">FL0406 · SAFFB2G35</a><a href="#FL0502">FL0502 · SAFFB2G59</a><a href="#FL0507">FL0507 · SAWFD1G84</a><a href="#FL0511">FL0511 · SAFFB1G90</a><a href="#FL0512">FL0512 · SAFFB2G59</a><a href="#FL0517">FL0517 · SAFFB2G59</a><a href="#FL0523">FL0523 · SAFFB1G90</a><a href="#FL0525">FL0525 · DP2520</a><a href="#FL0527">FL0527 · SAWFD1G84</a><a href="#FL0528">FL0528 · SAFFB2G59</a><a href="#FL0601">FL0601 · D5FC773M0</a><a href="#FL0701">FL0701 · D6DA1G960</a><a href="#FL0702">FL0702 · SAYRV2G53</a><a href="#FL0803">FL0803 · QM23341</a><a href="#FL2104">FL2104 · DP2520</a><a href="#FL2105">FL2105 · 168L2200</a><a href="#FL2300">FL2300 · SAFFB1G18</a><a href="#FL2301">FL2301 · SAFFB1G56</a><a href="#FL2333">FL2333 · SAFFB1G18</a><a href="#FL2334">FL2334 · SAFFB1G56</a><a href="#FL2506">FL2506 · LFB185G55</a><a href="#FL2509">FL2509 · LFB185G55</a><a href="#FL2510">FL2510 · QM22545</a><a href="#FL2511">FL2511 · LFD181G58</a><a href="#FL2512">FL2512 · LFD152G45</a><a href="#FL2513">FL2513 · QM22545</a><a href="#FL2514">FL2514 · LFD152G45</a><a href="#FL7600">FL7600 · DP2520</a></p>
+      </article>
+      <article id="switches">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Antenna switches and tuners</h2>
+        <p class="short">Eight types</p>
+        <p>The phone has many bands but few antennas. These switches connect the right circuit to the right antenna, and change over when your hand covers one.</p>
+        <dl><div><dt>On this board</dt><dd>17 switches</dd></div><div><dt>Makers</dt><dd>Qorvo and Maxscend</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Antenna switches and tuners</b><ul><li><span>bands</span><a href="#filters">Radio filters</a></li><li><span>antennas</span><a href="#springs">Antenna contacts</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#S0101">S0101 · QM13346</a><a href="#S0103">S0103 · QM13124C</a><a href="#S0300">S0300 · MXD8546C</a><a href="#S0301">S0301 · MXD8539S</a><a href="#S0401">S0401 · MXD8625EH</a><a href="#S0402">S0402 · QM11122A</a><a href="#S0403">S0403 · QM12114</a><a href="#S0501">S0501 · MXD8625EH</a><a href="#S0502">S0502 · MXD8625EH</a><a href="#S0503">S0503 · MXD8625EH</a><a href="#S0515">S0515 · MXD8539S</a><a href="#S0810">S0810 · MXD8645M</a><a href="#S1100">S1100 · MXD8625EH</a><a href="#S1900">S1900 · QM12114</a><a href="#S1901">S1901 · QM12114</a><a href="#S2100">S2100 · QM11033A</a><a href="#S2505">S2505 · MXD8723E</a></p>
+      </article>
+      <article id="coupler">
+        <p class="kind">Mobile network, Wi-Fi, NFC and navigation</p>
+        <h2>Power coupler</h2>
+        <p class="short">LDJ18829M</p>
+        <p>Takes a tiny sample of the transmitted signal, so the phone can check how strongly it is really sending.</p>
+        <dl><div><dt>Size</dt><dd>0.8 × 1.6 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Power coupler</b><ul><li><span>sample</span><a href="#transceiver">Radio transceiver</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U2102">U2102</a></p>
+      </article>
+      <article id="pm8250">
+        <p class="kind">Power and charging</p>
+        <h2>Main power chip</h2>
+        <p class="short">PM8250</p>
+        <p>Turns the battery voltage into the many exact supplies the processor needs, and brings them up in the right order when you press the power key. Three of its converters work together for the fast CPU cores.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Role</dt><dd>Core power for the Snapdragon 865-class platform</dd></div><div><dt>Step-down converters</dt><dd>10</dd></div><div><dt>Linear regulators</dt><dd>18</dd></div><div><dt>CPU supply</dt><dd>up to 3 × 4 A</dd></div><div><dt>Size</dt><dd>4.6 × 5.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Main power chip</b><ul><li><span>CPU and core supplies</span><a href="#soc">Snapdragon 870</a></li><li><span>3.0 V and 1.2 V</span><a href="#storage">Storage</a></li><li><span>clock</span><a href="#pmk">Master clock chip</a></li><li><span>system supply</span><a href="#charger">Charger and fuel gauge</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U4200">U4200</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://docs.qualcomm.com/bundle/publicresource/80-88500-4/topics/42_PMIC.md" rel="nofollow">docs.qualcomm.com</a></details>
+      </article>
+      <article id="pm8150a">
+        <p class="kind">Power and charging</p>
+        <h2>Second power chip</h2>
+        <p class="short">PM8150A</p>
+        <p>Feeds the graphics, the memory and the camera supplies. It also drives the flash LED, and keeps some supplies steady when the battery is low.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Platform</dt><dd>Grouped with PM8250 in Qualcomm&#x27;s platform guide</dd></div><div><dt>Step-down converters</dt><dd>8</dd></div><div><dt>Linear regulators</dt><dd>11</dd></div><div><dt>Buck-boost</dt><dd>3 A</dd></div><div><dt>Flash LED</dt><dd>1.5 A</dd></div><div><dt>Size</dt><dd>5.5 × 4.6 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Second power chip</b><ul><li><span>GPU and memory</span><a href="#soc">Snapdragon 870</a></li><li><span>LED current</span><a href="#flash">Flash and light sensor</a></li><li><span>input supply</span><a href="#campower">Camera power chip</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U4700">U4700</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://docs.qualcomm.com/bundle/publicresource/80-88500-4/topics/42_PMIC.md" rel="nofollow">docs.qualcomm.com</a></details>
+      </article>
+      <article id="charger">
+        <p class="kind">Power and charging</p>
+        <h2>Charger and fuel gauge</h2>
+        <p class="short">PM8150B</p>
+        <p>Handles normal charging and talks to the USB-C charger about voltage and current. It also counts the charge going in and out, which is where the battery percentage comes from.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Charger block</dt><dd>SMB5 generation</dd></div><div><dt>Fuel gauge</dt><dd>Generation 4</dd></div><div><dt>Current measurement</dt><dd>0.002 Ω shunt, R5405</dd></div><div><dt>Size</dt><dd>3.6 × 5.2 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Charger and fuel gauge</b><ul><li><span>charge and measure</span><a href="#battery">Battery</a></li><li><span>shares the work</span><a href="#chargepump">33 W charge pump</a></li><li><span>USB-C</span><a href="#usbboard">USB-C board</a></li><li><span>system supply</span><a href="#pm8250">Main power chip</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U5200">U5200</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://docs.qualcomm.com/bundle/publicresource/80-88500-4/topics/42_PMIC.md" rel="nofollow">docs.qualcomm.com</a><a href="https://android.googlesource.com/kernel/msm-extra/devicetree/+/refs/tags/android-11.0.0_r0.56/qcom/pm8150b.dtsi" rel="nofollow">android.googlesource.com</a></details>
+      </article>
+      <article id="chargepump">
+        <p class="kind">Power and charging</p>
+        <h2>33 W charge pump</h2>
+        <p class="short">BQ25968</p>
+        <p>The key to fast charging. The charger sends about double the battery voltage, and this chip turns it into half the voltage at twice the current. Doing that with capacitors instead of coils wastes very little.</p>
+        <dl><div><dt>Maker</dt><dd>Texas Instruments</dd></div><div><dt>Charge current</dt><dd>Up to 6 A</dd></div><div><dt>Efficiency</dt><dd>97% power stage</dd></div><div><dt>Design</dt><dd>Two-phase switched capacitor</dd></div><div><dt>Battery voltage range</dt><dd>3.5 to 4.65 V</dd></div><div><dt>Control</dt><dd>I2C</dd></div><div><dt>Package</dt><dd>56-ball DSBGA</dd></div><div><dt>Flying capacitors</dt><dd>six, 22 µF each</dd></div><div><dt>Size</dt><dd>3.4 × 2.8 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>33 W charge pump</b><ul><li><span>charger input</span><a href="#usbboard">USB-C board</a></li><li><span>charge current</span><a href="#battery">Battery</a></li><li><span>protected input</span><a href="#ovp">Input protection switch</a></li><li><span>I²C</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U5503">U5503</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.ti.com/product/BQ25968" rel="nofollow">ti.com</a></details>
+      </article>
+      <article id="ovp">
+        <p class="kind">Power and charging</p>
+        <h2>Input protection switch</h2>
+        <p class="short">WNM3060A</p>
+        <p>Sits between the USB port and the charging chips. If a faulty charger sends too much voltage, it opens.</p>
+        <dl><div><dt>Maker</dt><dd>Will Semiconductor</dd></div><div><dt>Type (WNM3060)</dt><dd>Single N-channel MOSFET</dd></div><div><dt>Voltage (WNM3060)</dt><dd>30 V</dd></div><div><dt>Current (WNM3060)</dt><dd>14.3 A</dd></div><div><dt>Size</dt><dd>2.0 × 2.0 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Input protection switch</b><ul><li><span>USB power</span><a href="#usbboard">USB-C board</a></li><li><span>safe input</span><a href="#chargepump">33 W charge pump</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#Q5501">Q5501</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2202181230_WILLSEMI-Will-Semicon-WNM3060-6-TR_C2931328.pdf" rel="nofollow">wmsc.lcsc.com</a></details>
+      </article>
+      <article id="buck">
+        <p class="kind">Power and charging</p>
+        <h2>Memory supply converter</h2>
+        <p class="short">PM3003A</p>
+        <p>A separate step-down converter for the 1.05 V supply.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Type</dt><dd>Synchronous buck converter</dd></div><div><dt>Output current</dt><dd>3 A</dd></div><div><dt>Switching frequency</dt><dd>2.4 MHz</dd></div><div><dt>Package</dt><dd>Wafer-level (WLNSP)</dd></div><div><dt>Output here</dt><dd>1.05 V</dd></div><div><dt>Size</dt><dd>1.2 × 2.0 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Memory supply converter</b><ul><li><span>switched on by</span><a href="#pm8150a">Second power chip</a></li><li><span>1.05 V</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U4800">U4800</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.arrow.com/en/products/pm-3003a-3-15cwlnsp-tr-00-0-03/qualcomm" rel="nofollow">arrow.com</a><a href="https://www.arrow.com/en/manufacturers/qualcomm/power-management/dc-to-dc-conversion" rel="nofollow">arrow.com</a></details>
+      </article>
+      <article id="pmx55">
+        <p class="kind">Power and charging</p>
+        <h2>Modem power chip</h2>
+        <p class="short">PMX55</p>
+        <p>A complete power chip just for the 5G modem, so the modem can sleep and wake on its own.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Switching regulators</dt><dd>7</dd></div><div><dt>Linear regulators (LDO)</dt><dd>16</dd></div><div><dt>Size</dt><dd>4.5 × 4.6 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Modem power chip</b><ul><li><span>modem supplies</span><a href="#modem">5G modem</a></li><li><span>radio supplies</span><a href="#transceiver">Radio transceiver</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U1801">U1801</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://kernel.org/doc/Documentation/devicetree/bindings/regulator/qcom%2Crpmh-regulator.yaml" rel="nofollow">kernel.org</a><a href="https://lkml.iu.edu/hypermail/linux/kernel/2011.3/03618.html" rel="nofollow">lkml.iu.edu</a><a href="https://cdn.shopify.com/s/files/1/0246/6129/5209/files/tc-n-1130.1__TurboX_T55_SOM_Product_Brief_V3.1.pdf" rel="nofollow">cdn.shopify.com</a></details>
+      </article>
+      <article id="pmk">
+        <p class="kind">Power and charging</p>
+        <h2>Master clock chip</h2>
+        <p class="short">PMK8002</p>
+        <p>The silver part beside it is a crystal that vibrates 38.4 million times a second. This chip cleans up that beat and hands it to the modem, the Wi-Fi chip and the power chips.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Crystal</dt><dd>38.4 MHz, Y1800</dd></div></dl>
+        <p class="note">The maker publishes no figures for this part.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Master clock chip</b><ul><li><span>clock</span><a href="#modem">5G modem</a></li><li><span>clock</span><a href="#transceiver">Radio transceiver</a></li><li><span>clock</span><a href="#wifi">Wi-Fi and Bluetooth</a></li><li><span>clock</span><a href="#pm8250">Main power chip</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U1802">U1802 · PMK8002</a><a href="#Y1800">Y1800 · 38.4M</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://docs.qualcomm.com/bundle/publicresource/KBA-210906022919_REV_3_QRB5165_BB_PMIC_Codec_DoC_KBA_list.pdf" rel="nofollow">docs.qualcomm.com</a></details>
+      </article>
+      <article id="campower">
+        <p class="kind">Power and charging</p>
+        <h2>Camera power chip</h2>
+        <p class="short">PM8008</p>
+        <p>Gives each camera sensor its own quiet supplies. Noise here would show up as grain in the picture.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Regulators</dt><dd>7 LDOs</dd></div><div><dt>Control</dt><dd>I2C, 400 kHz</dd></div><div><dt>Package</dt><dd>20-pin wafer-level</dd></div><div><dt>Protection</dt><dd>Over-temperature and under-voltage lockout</dd></div><div><dt>Size</dt><dd>1.9 × 1.5 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Camera power chip</b><ul><li><span>2.9, 1.8 and 1.1 V</span><a href="#camera-main">Main camera</a></li><li><span>2.7 V</span><a href="#camera-wide">Ultrawide camera</a></li><li><span>2.8 V</span><a href="#camera-macro">Macro camera</a></li><li><span>2.8 and 1.05 V</span><a href="#selfie">Selfie camera</a></li><li><span>I²C</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U7006">U7006</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.qualcomm.com/processors/products/pm8008" rel="nofollow">qualcomm.com</a><a href="https://kernel.org/doc/Documentation/devicetree/bindings/mfd/qcom%2Cpm8008.yaml" rel="nofollow">kernel.org</a></details>
+      </article>
+      <article id="displaypower">
+        <p class="kind">Power and charging</p>
+        <h2>Screen power chip</h2>
+        <p class="short">SM3010B</p>
+        <p>Makes the three special voltages the AMOLED pixels need, one of them negative.</p>
+        <dl><div><dt>Maker</dt><dd>Silicon Mitus</dd></div><div><dt>Outputs</dt><dd>ELVDD, ELVSS and AVDD</dd></div><div><dt>Size</dt><dd>2.1 × 2.1 mm</dd></div></dl>
+        <p class="note">The maker publishes no figures for this part.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Screen power chip</b><ul><li><span>pixel supplies</span><a href="#screen">Screen</a></li><li><span>through</span><a href="#sock-display">Display socket</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U6401">U6401</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://via.tt.se/pressmeddelande/3280567/silicon-mitus-starts-mass-producing-automotive-oled-pmic?publisherId=259167" rel="nofollow">via.tt.se</a></details>
+      </article>
+      <article id="ldo">
+        <p class="kind">Power and charging</p>
+        <h2>Small regulator</h2>
+        <p class="short">NCP163</p>
+        <p>A very quiet 2.7 V supply for the antenna switches.</p>
+        <dl><div><dt>Maker</dt><dd>onsemi</dd></div><div><dt>Output current</dt><dd>250 mA</dd></div><div><dt>Ripple rejection</dt><dd>92 dB at 1 kHz, 20 mA</dd></div><div><dt>Noise</dt><dd>6.5 µVrms at 250 mA</dd></div><div><dt>Dropout</dt><dd>80 mV typical at 250 mA</dd></div><div><dt>Output options</dt><dd>Fixed, 1.2 to 5.3 V</dd></div><div><dt>Output here</dt><dd>2.7 V</dd></div><div><dt>Size</dt><dd>1.0 × 1.0 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Small regulator</b><ul><li><span>2.7 V</span><a href="#switches">Antenna switches and tuners</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U0102">U0102</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.onsemi.com/products/power-management/linear-regulators-ldo/ncp163" rel="nofollow">onsemi.com</a><a href="https://www.farnell.com/datasheets/2236604.pdf" rel="nofollow">farnell.com</a></details>
+      </article>
+      <article id="smallfet">
+        <p class="kind">Power and charging</p>
+        <h2>Small switching transistors</h2>
+        <p class="short">PMZ600UNE, two pieces</p>
+        <p>One switches the infrared LED on and off. The other passes the data line that checks whether the battery is genuine.</p>
+        <dl><div><dt>Maker</dt><dd>Nexperia</dd></div><div><dt>Type</dt><dd>N-channel Trench MOSFET</dd></div><div><dt>Voltage</dt><dd>20 V</dd></div><div><dt>Current</dt><dd>600 mA</dd></div><div><dt>Package</dt><dd>DFN1006-3 (SOT883)</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Small switching transistors</b><ul><li><span>LED current</span><a href="#irled">Infrared LED</a></li><li><span>identity line</span><a href="#battery">Battery</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#Q6200">Q6200 · PMZ600UNE</a><a href="#Q5401">Q5401 · PMZ600UNE</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.nexperia.com/pip/PMZ600UNE" rel="nofollow">nexperia.com</a><a href="https://www.digikey.at/en/products/detail/nexperia-usa-inc/PMZ600UNEZ/10418672" rel="nofollow">digikey.at</a></details>
+      </article>
+      <article id="codec">
+        <p class="kind">Sound</p>
+        <h2>Audio codec</h2>
+        <p class="short">WCD9380</p>
+        <p>Turns the microphones&#x27; analog signals into data, and data into sound for wired headphones.</p>
+        <dl><div><dt>Maker</dt><dd>Qualcomm</dd></div><div><dt>Digital link</dt><dd>SoundWire, separate playback and capture devices</dd></div><div><dt>Analog-to-digital converters</dt><dd>4</dd></div><div><dt>Digital microphone inputs</dt><dd>Up to 8</dd></div><div><dt>Microphone bias outputs</dt><dd>4</dd></div><div><dt>Playback (WCD938x family)</dt><dd>Up to 32-bit / 384 kHz</dd></div><div><dt>Microphones here</dt><dd>four, one of them the headset</dd></div><div><dt>Size</dt><dd>3.0 × 3.2 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Audio codec</b><ul><li><span>SoundWire</span><a href="#soc">Snapdragon 870</a></li><li><span>microphone</span><a href="#topmic">Top microphone</a></li><li><span>headphones</span><a href="#usbaudio">USB-C audio switch</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U5800">U5800</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.kernel.org/doc/Documentation/devicetree/bindings/sound/qcom%2Cwcd938x.yaml" rel="nofollow">kernel.org</a><a href="https://lwn.net/Articles/849856/" rel="nofollow">lwn.net</a><a href="https://www.qualcomm.com/content/dam/qcomm-martech/dm-assets/documents/qul7325_snapdragon_whitepaper_r7.pdf" rel="nofollow">qualcomm.com</a></details>
+      </article>
+      <article id="amps">
+        <p class="kind">Sound</p>
+        <h2>Speaker amplifiers</h2>
+        <p class="short">CS35L41B, two pieces</p>
+        <p>One drives the earpiece, the other the loudspeaker. Each measures its speaker while playing, so it can push it close to the limit without damaging it.</p>
+        <dl><div><dt>Maker</dt><dd>Cirrus Logic</dd></div><div><dt>Output power</dt><dd>5.3 W at 1% distortion</dd></div><div><dt>Boost voltage</dt><dd>11 V</dd></div><div><dt>Idle noise</dt><dd>9 µV</dd></div><div><dt>Idle power</dt><dd>6.7 mW</dd></div><div><dt>Supply</dt><dd>2.5 to 5.5 V</dd></div><div><dt>Package</dt><dd>30-ball WLCSP</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Speaker amplifiers</b><ul><li><span>sound, I²S</span><a href="#soc">Snapdragon 870</a></li><li><span>sound</span><a href="#earpiece">Earpiece</a></li><li><span>sound</span><a href="#speaker">Loudspeaker</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U6001">U6001 · CS35L41B</a><a href="#U6005">U6005 · CS35L41B</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://cirrus.com/products/cs35l41" rel="nofollow">cirrus.com</a><a href="https://www.mouser.com/datasheet/2/76/CS35L41_Audio_Product_Bulletin-3080020.pdf" rel="nofollow">mouser.com</a></details>
+      </article>
+      <article id="usbaudio">
+        <p class="kind">Sound</p>
+        <h2>USB-C audio switch</h2>
+        <p class="short">FSA4480</p>
+        <p>There is no headphone jack. With a simple USB-C adapter this switch turns the USB data contacts into left and right sound, and finds out which way round the plug is.</p>
+        <dl><div><dt>Maker</dt><dd>onsemi</dd></div><div><dt>Supply</dt><dd>2.7 to 5.5 V</dd></div><div><dt>USB data</dt><dd>USB 2.0, 480 Mbps</dd></div><div><dt>USB path bandwidth</dt><dd>950 MHz</dd></div><div><dt>Audio path resistance</dt><dd>1 Ω typical</dd></div><div><dt>Package</dt><dd>25-ball WLCSP</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>USB-C audio switch</b><ul><li><span>USB-C contacts</span><a href="#usbboard">USB-C board</a></li><li><span>headphones</span><a href="#codec">Audio codec</a></li><li><span>plug detection</span><a href="#charger">Charger and fuel gauge</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#S6000">S6000 · FSA4480</a><a href="#FL6001">FL6001 · EXCX4CE</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.onsemi.com/products/standard-products/logic/analog-switches/fsa4480" rel="nofollow">onsemi.com</a><a href="https://uk.rs-online.com/web/p/usb-interface-ics/1859201" rel="nofollow">uk.rs-online.com</a></details>
+      </article>
+      <article id="topmic">
+        <p class="kind">Sound</p>
+        <h2>Top microphone</h2>
+        <p class="short">S15OB381</p>
+        <p>Hears the noise around you, so it can be taken out of your voice in calls. It also records sound for video.</p>
+        <dl><div><dt>Maker</dt><dd>Goertek</dd></div><div><dt>Pickup</dt><dd>Omnidirectional</dd></div><div><dt>Sensitivity (-124)</dt><dd>-38 dB ±1 dB</dd></div><div><dt>Signal-to-noise (-124)</dt><dd>62.5 dB</dd></div><div><dt>Supply (-124)</dt><dd>1.5 to 3.6 V</dd></div><div><dt>Current (-124)</dt><dd>150 µA</dd></div><div><dt>Size (-124)</dt><dd>2.75 x 1.85 x 1.00 mm</dd></div><div><dt>Size</dt><dd>2.8 × 1.9 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Top microphone</b><ul><li><span>analog sound</span><a href="#codec">Audio codec</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U6002">U6002</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.digikey.com/en/products/detail/goertek-microelectronics-inc/S15OB381-124/16002981" rel="nofollow">digikey.com</a><a href="https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/5342/S15OB381-124.pdf" rel="nofollow">mm.digikey.com</a></details>
+      </article>
+      <article id="motion">
+        <p class="kind">Sensors, vibration and infrared</p>
+        <h2>Motion sensor</h2>
+        <p class="short">LSM6DSO</p>
+        <p>Feels tilt, turning and steps. Used for screen rotation, games, and steadying photos and video.</p>
+        <dl><div><dt>Maker</dt><dd>STMicroelectronics</dd></div><div><dt>Accelerometer range</dt><dd>±2 to ±16 g</dd></div><div><dt>Gyroscope range</dt><dd>±125 to ±2000 °/s</dd></div><div><dt>Current, both sensors</dt><dd>0.55 mA in high-performance mode</dd></div><div><dt>Buffer</dt><dd>Up to 9 kB FIFO</dd></div><div><dt>Supply</dt><dd>1.71 to 3.6 V</dd></div><div><dt>Package</dt><dd>2.5 x 3.0 x 0.83 mm</dd></div><div><dt>Size</dt><dd>3.0 × 2.5 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Motion sensor</b><ul><li><span>SPI</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U6106">U6106</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.st.com/en/mems-and-sensors/lsm6dso.html" rel="nofollow">st.com</a><a href="https://www.mouser.in/en/new/stmicroelectronics/stm-lsm6dso-modules/" rel="nofollow">mouser.in</a></details>
+      </article>
+      <article id="compass">
+        <p class="kind">Sensors, vibration and infrared</p>
+        <h2>Compass</h2>
+        <p class="short">AK09918C</p>
+        <p>Measures the Earth&#x27;s magnetic field, so maps know which way you are facing.</p>
+        <dl><div><dt>Maker</dt><dd>Asahi Kasei Microdevices (AKM)</dd></div><div><dt>Output</dt><dd>16-bit per axis</dd></div><div><dt>Sensitivity</dt><dd>0.15 µT per step</dd></div><div><dt>Current at 100 Hz</dt><dd>1.1 mA typical</dd></div><div><dt>Power-down current</dt><dd>1 µA typical</dd></div><div><dt>Package</dt><dd>4-pin WL-CSP, 0.8 x 0.8 x 0.5 mm</dd></div><div><dt>Size</dt><dd>0.8 × 0.8 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Compass</b><ul><li><span>I²C</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U6202">U6202</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://datasheet.chipsmall.com/AK09918C/180711.pdf" rel="nofollow">datasheet.chipsmall.com</a><a href="https://www.lcsc.com/product-detail/C2655004.html" rel="nofollow">lcsc.com</a></details>
+      </article>
+      <article id="haptics">
+        <p class="kind">Sensors, vibration and infrared</p>
+        <h2>Vibration driver</h2>
+        <p class="short">AW8697</p>
+        <p>Drives the vibration motor. It finds the frequency at which the motor swings best and can also brake it, so a tap ends sharply.</p>
+        <dl><div><dt>Maker</dt><dd>Awinic</dd></div><div><dt>Boost output</dt><dd>Up to 10.5 V</dd></div><div><dt>Start-up</dt><dd>About 1.2 ms</dd></div><div><dt>Waveform memory</dt><dd>8 kB</dd></div><div><dt>Supply</dt><dd>3 to 5.5 V</dd></div><div><dt>Standby current</dt><dd>8 µA</dd></div><div><dt>Package</dt><dd>20-lead FCQFN, 2 x 3 mm</dd></div><div><dt>Size</dt><dd>3.0 × 2.0 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Vibration driver</b><ul><li><span>drive signal</span><a href="#motor">Vibration motor</a></li><li><span>I²C</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#U5303">U5303</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.awinic.com/en/productDetail/AW8697FCR" rel="nofollow">awinic.com</a></details>
+      </article>
+      <article id="irled">
+        <p class="kind">Sensors, vibration and infrared</p>
+        <h2>Infrared LED</h2>
+        <p class="short">IR12-206C</p>
+        <p>Turns the phone into a remote control for TVs and air conditioners. Its light is invisible to the eye.</p>
+        <dl><div><dt>Maker</dt><dd>Everlight</dd></div><div><dt>Type</dt><dd>Infrared emitter</dd></div><div><dt>Current limit</dt><dd>6.8 Ω, R6205</dd></div><div><dt>Size</dt><dd>0.6 × 0.3 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Infrared LED</b><ul><li><span>switched by</span><a href="#smallfet">Small switching transistors</a></li><li><span>signal</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#DS6200">DS6200</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://findchips.com/detail/ir12-206c%2Fl268%2Ftr8/Everlight-Electronics-Co-Ltd" rel="nofollow">findchips.com</a></details>
+      </article>
+      <article id="sock-main">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Main camera socket</h2>
+        <p class="short">J6708, 30 contacts</p>
+        <p>Takes the plug of the main camera.</p>
+        <dl><div><dt>Size</dt><dd>2.4 × 7.9 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Main camera socket</b><ul><li><span>plugs in</span><a href="#camera-main">Main camera</a></li><li><span>picture data</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6708">J6708</a></p>
+      </article>
+      <article id="sock-wide">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Ultrawide camera socket</h2>
+        <p class="short">J6801, 24 contacts</p>
+        <p>Takes the plug of the ultrawide camera.</p>
+        <dl><div><dt>Size</dt><dd>2.2 × 7.4 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Ultrawide camera socket</b><ul><li><span>plugs in</span><a href="#camera-wide">Ultrawide camera</a></li><li><span>picture data</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6801">J6801</a></p>
+      </article>
+      <article id="sock-macro">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Macro camera socket</h2>
+        <p class="short">J6701, 24 contacts</p>
+        <p>Takes the plug of the macro camera.</p>
+        <dl><div><dt>Size</dt><dd>2.2 × 7.4 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Macro camera socket</b><ul><li><span>plugs in</span><a href="#camera-macro">Macro camera</a></li><li><span>picture data</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6701">J6701</a></p>
+      </article>
+      <article id="sock-selfie">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Selfie camera socket</h2>
+        <p class="short">J6600, 24 contacts</p>
+        <p>Takes the plug of the selfie camera.</p>
+        <dl><div><dt>Size</dt><dd>6.8 × 2.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Selfie camera socket</b><ul><li><span>plugs in</span><a href="#selfie">Selfie camera</a></li><li><span>picture data</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6600">J6600</a></p>
+      </article>
+      <article id="sock-display">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Display socket</h2>
+        <p class="short">J6400, 50 contacts</p>
+        <p>The busiest plug on the board: picture, touch, screen supplies and both SIM cards.</p>
+        <dl><div><dt>Size</dt><dd>12.1 × 2.4 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Display socket</b><ul><li><span>plugs in</span><a href="#displaycable">Display cable and SIM reader</a></li><li><span>screen supplies</span><a href="#displaypower">Screen power chip</a></li><li><span>picture and touch</span><a href="#soc">Snapdragon 870</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6400">J6400</a></p>
+      </article>
+      <article id="sock-lower">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Lower board socket</h2>
+        <p class="short">J6501, 40 contacts</p>
+        <p>Everything for the bottom of the phone: USB, charging, loudspeaker, vibration motor and microphone.</p>
+        <dl><div><dt>Size</dt><dd>9.6 × 2.1 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Lower board socket</b><ul><li><span>plugs in</span><a href="#maincable">Main cable</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6501">J6501</a></p>
+      </article>
+      <article id="sock-flash">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Flash and sensor socket</h2>
+        <p class="short">J6200, 10 contacts</p>
+        <p>For the small cable on the board cover with the flash LED, a light sensor and the camera microphone.</p>
+        <dl><div><dt>Size</dt><dd>2.5 × 4.3 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Flash and sensor socket</b><ul><li><span>plugs in</span><a href="#flash">Flash and light sensor</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6200">J6200</a></p>
+      </article>
+      <article id="sock-finger">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Fingerprint socket</h2>
+        <p class="short">J6102, 10 contacts</p>
+        <p>Fingerprint sensor and power key.</p>
+        <dl><div><dt>Size</dt><dd>4.6 × 2.6 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Fingerprint socket</b><ul><li><span>plugs in</span><a href="#powercable">Fingerprint and power cable</a></li><li><span>fingerprint, SPI</span><a href="#soc">Snapdragon 870</a></li><li><span>power key</span><a href="#pm8250">Main power chip</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6102">J6102</a></p>
+      </article>
+      <article id="sock-volume">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Spring contacts for cables</h2>
+        <p class="short">J6101 and J6201</p>
+        <p>Four gold springs each. One set presses on the pads of the volume key cable, the other on the light sensor&#x27;s cable.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Spring contacts for cables</b><ul><li><span>volume keys</span><a href="#volumecable">Volume key cable</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6101">J6101</a><a href="#J6201">J6201</a></p>
+      </article>
+      <article id="battsocket">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Battery socket</h2>
+        <p class="short">J5400, 8 contacts</p>
+        <p>Wide contacts for the full battery current, and thin ones to measure the cell and its temperature.</p>
+        <dl><div><dt>Size</dt><dd>5.1 × 2.6 mm</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Battery socket</b><ul><li><span>plugs in</span><a href="#battery">Battery</a></li><li><span>current and measuring</span><a href="#charger">Charger and fuel gauge</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J5400">J5400</a></p>
+      </article>
+      <article id="sock-coax">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Antenna cable sockets</h2>
+        <p class="short">J0300, J0301 and J7600</p>
+        <p>Small round sockets for the shielded antenna cables.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Antenna cable sockets</b><ul><li><span>plugs in</span><a href="#coax">Antenna cables</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J0300">J0300</a><a href="#J0301">J0301</a><a href="#J7600">J7600</a></p>
+      </article>
+      <article id="sock-nfc">
+        <p class="kind">Sockets and contacts</p>
+        <h2>NFC contacts</h2>
+        <p class="short">J2200 and J2201</p>
+        <p>Two gold springs that touch the ends of the NFC coil in the board cover.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>NFC contacts</b><ul><li><span>coil signal</span><a href="#nfc">NFC and secure chip</a></li><li><span>coil</span><a href="#cover">Board cover</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J2200">J2200</a><a href="#J2201">J2201</a></p>
+      </article>
+      <article id="sock-ear">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Earpiece and sensor contacts</h2>
+        <p class="short">J6005, J6006 and J6202</p>
+        <p>Gold springs. Two touch the pads of the earpiece, the third belongs to the light sensor.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Earpiece and sensor contacts</b><ul><li><span>sound</span><a href="#earpiece">Earpiece</a></li><li><span>sound</span><a href="#amps">Speaker amplifiers</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J6005">J6005</a><a href="#J6006">J6006</a><a href="#J6202">J6202</a></p>
+      </article>
+      <article id="springs">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Antenna contacts</h2>
+        <p class="short">Gold springs</p>
+        <p>When the phone is closed, each presses against an antenna in the frame or on the board cover. Some only connect metal parts to ground.</p>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Antenna contacts</b><ul><li><span>radio signal</span><a href="#switches">Antenna switches and tuners</a></li><li><span>antennas</span><a href="#cover">Board cover</a></li><li><span>antennas</span><a href="#frame">Frame</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J0100">J0100</a><a href="#J0101">J0101</a><a href="#J0105">J0105</a><a href="#J0109">J0109</a><a href="#J0111">J0111</a><a href="#J0112">J0112</a><a href="#J0120">J0120</a><a href="#J0123">J0123</a><a href="#J0125">J0125</a><a href="#J0128">J0128</a><a href="#J0130">J0130</a><a href="#J0131">J0131</a><a href="#J0132">J0132</a><a href="#J0136">J0136</a><a href="#J0138">J0138</a><a href="#J0139">J0139</a><a href="#J0142">J0142</a><a href="#J0143">J0143</a><a href="#J0144">J0144</a><a href="#J0145">J0145</a><a href="#J0146">J0146</a><a href="#J0147">J0147</a><a href="#J7604">J7604</a></p>
+      </article>
+      <article id="rftest">
+        <p class="kind">Sockets and contacts</p>
+        <h2>Radio test sockets</h2>
+        <p class="short">MM8030, eleven pieces</p>
+        <p>Used in the factory to check each radio path. Plugging in a probe disconnects the antenna; without one, the signal simply passes through.</p>
+        <dl><div><dt>Maker</dt><dd>Murata</dd></div><div><dt>Range (MM8030-2610)</dt><dd>DC to 11 GHz</dd></div><div><dt>Size (MM8030-2610)</dt><dd>2 x 2 x 0.9 mm</dd></div><div><dt>Impedance (MM8030-2610)</dt><dd>50 Ω</dd></div><div><dt>Durability (MM8030-2610)</dt><dd>100 probe cycles</dd></div></dl>
+        <h3>What it is connected to</h3>
+        <div class="scheme"><b>Radio test sockets</b><ul><li><span>radio signal</span><a href="#switches">Antenna switches and tuners</a></li><li><span>antennas</span><a href="#springs">Antenna contacts</a></li></ul></div>
+        <h3>On the board</h3>
+        <p class="refs"><a href="#J0102">J0102</a><a href="#J0106">J0106</a><a href="#J0110">J0110</a><a href="#J0113">J0113</a><a href="#J0124">J0124</a><a href="#J0127">J0127</a><a href="#J0129">J0129</a><a href="#J0133">J0133</a><a href="#J0135">J0135</a><a href="#J0137">J0137</a><a href="#J0141">J0141</a></p>
+        <details class="src"><summary>Sources</summary><a href="https://www.murata.com/en-us/products/connector/switchconnector/overview/lineup/swg" rel="nofollow">murata.com</a></details>
+      </article>
+      <article id="small" hidden></article>
+    </div>
+  </main>
+
+  <footer class="shell foot">
+    <span>Ivan Martynov · Kyiv, Ukraine</span>
+    <nav aria-label="Social">
+      <a href="https://github.com/johnmart19">GitHub</a>
+      <a href="https://t.me/johnmart19">Telegram</a>
+      <a href="https://t.me/PocoF3_Updates">POCO F3 group</a>
+    </nav>
+  </footer>
+</body>
+</html>

@@ -18,6 +18,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151922'/%3E%3Cpath d='m22 21-11 11 11 11m20-22 11 11-11 11m-5-26L27 47' fill='none' stroke='%23ff858b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="site.css">
+  <script>if (document.createElement('canvas').getContext('webgl2')) document.documentElement.classList.add('has3d')</script>
+  <link rel="modulepreload" href="scene.js">
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -27,36 +29,63 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14.5 5 9.5 19"/></svg>
       johnmart19
     </a>
-    <nav aria-label="Main"><a href="#f3">POCO F3</a><a href="#build">Build</a><a href="#projects">Projects</a><a href="tools/">Tools</a></nav>
+    <nav aria-label="Main"><a href="#f3">Features</a><a href="#build">Build</a><a href="inside/">Inside</a><a href="#projects">Projects</a><a href="tools/">Tools</a></nav>
   </header>
 
   <main id="content">
-    <section class="shell hero">
-      <div>
+    <div class="journey">
+      <div class="stage" data-scene="main" aria-hidden="true">
+        <canvas></canvas>
+        <span class="tag" data-point="main"><b>48 MP main</b></span>
+        <span class="tag" data-point="macro"><b>5 MP macro</b></span>
+        <span class="tag low" data-point="wide"><b>8 MP ultrawide</b></span>
+        <span class="tag" data-point="soc"><b>Snapdragon 870<span class="far">, on the screen side</span></b></span>
+        <span class="tag" data-point="battery"><b>4520 mAh battery</b></span>
+        <span class="tag" data-point="motor"><b>Vibration motor</b></span>
+        <span class="tag" data-point="speaker" data-wide><b>Loudspeaker</b></span>
+        <span class="tag" data-point="sim" data-wide><b>SIM tray</b></span>
+        <span class="tag low" data-point="mic"><b>Microphone</b></span>
+        <span class="tag flip" data-point="volume" data-wide><b>Volume key</b></span>
+        <span class="tag flip" data-point="finger" data-wide><b>Fingerprint key</b></span>
+        <span class="tag flip" data-point="antenna" data-wide><b>Antenna board</b></span>
+        <span class="tag flip low" data-point="usb" data-wide><b>USB-C board</b></span>
+        <span class="tag flip" data-point="panel" data-wide><b>120 Hz AMOLED</b></span>
+      </div>
+      <section class="chapter left hero"><div class="panel">
         <h1>Android 17 on a&nbsp;2021 phone</h1>
         <p class="lead">I'm Ivan. I keep the POCO F3 current: kernel, camera, sound and thermal control, built on Evolution X. The sources are public, so you can build it, fork it or take one fix.</p>
         <div class="actions">
           <a class="button primary" href="https://t.me/PocoF3_Updates">Updates and support</a>
           <a class="button" href="#build">Build it yourself</a>
-          <a class="button" href="tools/">Tools I use</a>
         </div>
-      </div>
-      <div class="phones">
-        <img src="img/dolby.webp" width="720" height="781" alt="Dolby Atmos page with the Dynamic profile switched on">
-        <img src="img/thermal.webp" width="720" height="781" alt="Thermal profiles page showing 33 degrees and the Balanced profile">
-      </div>
-    </section>
+        <div class="stills"><img src="img/dolby.webp" width="720" height="781" alt="Dolby Atmos page with the Dynamic profile switched on"><img src="img/thermal.webp" width="720" height="781" alt="Thermal profiles page showing 33 degrees and the Balanced profile"></div>
+      </div></section>
+      <section class="chapter right" id="f3"><div class="panel">
+        <h2>Heat you can see and steer</h2>
+        <p>Thermal profiles show the live temperature and the real limits of each one. Games, the camera and calls switch profile by themselves, and your own choice always wins.</p>
+        <a href="https://github.com/PocoF3Releases/device_xiaomi_sm8250-common/tree/aosp-17/parts">XiaomiParts source</a>
+      </div></section>
+      <section class="chapter left"><div class="panel">
+        <h2>The stock camera, all of it</h2>
+        <p>Xiaomi's own camera app on Android 17, with 48 MP photos, 4K at 60 fps, 960 fps slow motion, and the macro lens in Professional mode.</p>
+        <a href="https://github.com/PocoF3Releases/device_xiaomi_camera">Camera integration</a>
+      </div></section>
+      <section class="chapter right"><div class="panel">
+        <h2>Dolby Atmos, 20 bands</h2>
+        <p>Sound profiles, speaker tuning and an equalizer you draw with your finger. Each band is one of the bars around the phone.</p>
+        <a href="https://github.com/PocoF3Releases/hardware_xiaomi/tree/cnb/dolby">Dolby source</a>
+      </div></section>
+      <section class="chapter left"><div class="panel">
+        <h2>Redline, all the way down</h2>
+        <p>My kernel runs under everything else: Linux 4.19 with long-term CIP fixes, adapted to what Android 17 expects from the Snapdragon 870.</p>
+        <a href="https://github.com/PocoF3Releases/kernel_xiaomi_sm8250">Kernel source</a>
+        <a href="inside/">Look inside the phone</a>
+      </div></section>
+    </div>
 
-    <section class="shell" id="f3">
-      <h2>What the F3 sources add</h2>
-      <div class="features">
-        <article><h3>Thermal profiles</h3><p>Shows the live temperature and each profile's real limits. Games, the camera and calls switch profile by themselves, and your own choice wins.</p><a href="https://github.com/PocoF3Releases/device_xiaomi_sm8250-common/tree/aosp-17/parts">XiaomiParts source</a></article>
-        <article><h3>Xiaomi Camera</h3><p>The stock camera app with 4K at 60 fps, 48 MP photos, 960 fps slow motion and a macro lens in Professional mode.</p><a href="https://github.com/PocoF3Releases/device_xiaomi_camera">Camera integration</a></article>
-        <article><h3>Dolby Atmos</h3><p>Profiles, speaker tuning and a 20-band equalizer you can draw by hand.</p><a href="https://github.com/PocoF3Releases/hardware_xiaomi/tree/cnb/dolby">Dolby source</a></article>
-        <article><h3>Redline kernel</h3><p>Linux 4.19 with CIP long-term fixes, adapted for what Android 17 expects.</p><a href="https://github.com/PocoF3Releases/kernel_xiaomi_sm8250">Kernel source</a></article>
-        <article><h3>Touch recovery</h3><p>Optional. Installs from decrypted internal storage and bundles Magisk and APatch.</p><a href="https://github.com/PocoF3Releases/android_bootable_recovery/tree/cnb/integration">Recovery and patches</a></article>
-        <article><h3>Fixes sent upstream</h3><p>Changes that help other phones go to Evolution X. 20 pull requests were merged there by December 2026.</p><a href="https://github.com/search?q=org%3AEvolution-X+author%3Ajohnmart19+is%3Apr&amp;type=pullrequests">My pull requests</a></article>
-      </div>
+    <section class="shell also">
+      <article><h2>A recovery with touch</h2><p>Optional. It installs from decrypted internal storage and has Magisk and APatch built in.</p><a href="https://github.com/PocoF3Releases/android_bootable_recovery/tree/cnb/integration">Recovery and patches</a></article>
+      <article><h2>Fixes that help other phones</h2><p>These go to Evolution X itself. 20 of my pull requests were merged there by December 2026.</p><a href="https://github.com/search?q=org%3AEvolution-X+author%3Ajohnmart19+is%3Apr&amp;type=pullrequests">My pull requests</a></article>
     </section>
 
     <section class="shell" id="build">
@@ -119,7 +148,10 @@ m evolution</code></pre><button type="button" class="copy" hidden>Copy</button><
     <section class="shell" id="projects">
       <h2>Other projects</h2>
       <div class="projects">
-        <article><h3><a href="https://github.com/johnmart19/repoindex">repoindex</a></h3><p>Search huge C and C++ source trees from one local database, without rescanning them. No server, and it runs without installing.</p><div class="code"><pre><code>python3 repoindex workspace impl &#x27;Parser::parse&#x27; --limit 10</code></pre><button type="button" class="copy" hidden>Copy</button></div></article>
+        <article><h3><a href="https://github.com/johnmart19/repoindex">repoindex</a></h3><p>Search huge C and C++ source trees from one local database, without rescanning them. No server, and it runs without installing.</p><div class="term"><p><b>$</b> python3 repoindex workspace impl checkAttributionSourcePackage</p>
+<p><i>AudioFlinger.cpp</i><u>:283</u> AttributionSourceState AudioFlinger::<mark>checkAttributionSourcePackage</mark>(</p>
+<p><i>AudioFlinger.h</i><u>:142</u> static AttributionSourceState <mark>checkAttributionSourcePackage</mark>(</p>
+<p><i>Threads.cpp</i><u>:8749</u> checkedAttributionSource = AudioFlinger::<mark>checkAttributionSourcePackage</mark>(</p></div></article>
         <article><h3><a href="https://github.com/johnmart19/RuinedFooocus-Next">RuinedFooocus-Next</a></h3><p>Generate and edit images on your own graphics card, and chat with local models about them. It also offers an OpenAI-compatible API.</p></article>
         <article><h3><a href="https://github.com/Personal-Stuffs-johnmart19/jarvis">Jarvis</a></h3><p>A Windows assistant with chat, voice, files and terminals. It asks before it runs a command or changes a file.</p></article>
       </div>

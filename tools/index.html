@@ -18,6 +18,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151922'/%3E%3Cpath d='m22 21-11 11 11 11m20-22 11 11-11 11m-5-26L27 47' fill='none' stroke='%23ff858b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../site.css">
+  <script>if (document.createElement('canvas').getContext('webgl2')) document.documentElement.classList.add('has3d')</script>
+  <link rel="modulepreload" href="../scene.js">
   <script src="../site.js" defer></script>
 </head>
 <body>
@@ -27,12 +29,15 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14.5 5 9.5 19"/></svg>
       johnmart19
     </a>
-    <nav aria-label="Main"><a href="../#f3">POCO F3</a><a href="../#build">Build</a><a href="../#projects">Projects</a><a href="./" aria-current="page">Tools</a></nav>
+    <nav aria-label="Main"><a href="../#f3">Features</a><a href="../#build">Build</a><a href="../inside/">Inside</a><a href="../#projects">Projects</a><a href="./" aria-current="page">Tools</a></nav>
   </header>
 
   <main id="content" class="shell">
-    <h1 class="page">Tools I use</h1>
-    <p class="lead">For taking Android apart, working with Xiaomi firmware, and getting AI agents through very large code bases.</p>
+    <div class="intro3d">
+      <div class="stage" data-scene="tools" aria-hidden="true"><canvas></canvas><span class="tag" data-point="soc"><b>Snapdragon 870<span class="far">, on the screen side</span></b></span><span class="tag" data-point="battery"><b>4520 mAh battery</b></span></div>
+      <div class="panel"><h1 class="page">Tools I use</h1>
+      <p class="lead">For taking Android apart, working with Xiaomi firmware, and getting AI agents through very large code bases.</p></div>
+    </div>
     <div class="filter" hidden><label for="q">Find a tool</label><input id="q" type="search" placeholder="thermal, apk, kernel…" autocomplete="off"><span id="count" role="status"></span></div>
     <section class="group" id="decompile">
       <h2>Take apps apart</h2>

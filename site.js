@@ -17,6 +17,22 @@ for (const button of copyable) {
   });
 }
 
+// The 3D phone. Without WebGL 2 or this file, the page shows screenshots.
+const lab = document.querySelector('.lab');
+if (lab && document.documentElement.classList.contains('has3d')) {
+  const base = new URL('.', document.currentScript?.src ?? location.href).href;
+  import(base + 'explore.js')
+    .then(({ start }) => start(lab, base))
+    .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); });
+}
+const stage = document.querySelector('.stage');
+if (stage && document.documentElement.classList.contains('has3d')) {
+  const base = new URL('.', document.currentScript?.src ?? location.href).href;
+  import(base + 'scene.js')
+    .then(({ start }) => start(stage, [...document.querySelectorAll('.chapter')], base))
+    .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); });
+}
+
 const search = document.getElementById('q');
 if (search) {
   const tools = [...document.querySelectorAll('.tool')];

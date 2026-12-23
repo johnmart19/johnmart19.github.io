@@ -1,0 +1,1134 @@
+import { antenna, antennaBoard, bottom as rearFace, bottomFrames, bottomMarks, bracket, clip, empty, fiducials, legend, names, nut, profile, screwHoles, top as displayFace, topFrames, topMarks } from './alioth.js';
+import { tune } from './tune.js';
+// The inside of the POCO F3, drawn from measurements of teardown photos.
+// Positions are given in pixels of three straight-on photos and converted to units of 10 mm.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, PlaneGeometry, TubeGeometry, Vector3, BoxGeometry, DoubleSide, LatheGeometry, MeshStandardMaterial, Vector2, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, RepeatWrapping, Shape, TorusGeometry } from 'three';
+
+const board = (x, y) => [(x - 481) / 108.9, 8.185 - (y - 186) / 108.9];   // motherboard, upper half
+const lower = (x, y) => [(x - 491) / 109.7, -8.185 + (778 - y) / 109.7];  // charging board, lower end
+const oledSocket = lower(829,622); // centre of the mating pair by the SIM reader
+const lid = (x, y) => [(x - 506.2) / 110, 8.092 - (y - 92) / 110];        // plastic cover
+const speak = (x, y) => [(x - 452) / 92.3, -8.185 + (560 - y) / 92.3];    // loudspeaker module
+
+// Coating and pupil shared by the exposed optics and the glass windows.
+// The off-axis highlights in user3/34 are small arcs, not a luminous ring.
+export function paintGlass(c, x, y, r) {
+  c.save(); c.translate(x, y); c.scale(r,r);
+  const disc = (radius,fill) => {
+    c.fillStyle = fill; c.beginPath(); c.arc(0,0,radius,0,Math.PI*2); c.fill();
+  };
+  const base = c.createRadialGradient(-.12,-.1,.02,0,0,1);
+  for (const [stop,color] of [[0,'#020609'],[.36,'#071922'],[.62,'#10343e'],[.84,'#091016'],[1,'#010305']])
+    base.addColorStop(stop,color);
+  disc(1,base);
+  for (const [dx,dy,size,ink] of [[-.41,-.39,.58,'#29a0b2'],[.42,.46,.54,'#1e7889'],[.25,-.38,.37,'#112c52']]) {
+    const glint = c.createRadialGradient(dx,dy,0,dx,dy,size);
+    glint.addColorStop(0,ink); glint.addColorStop(1,ink+'00'); disc(1,glint);
+  }
+  disc(.34,'#03090d');
+  for (const [radius,start,extent,ink] of [[.68,3.38,1.2,'#71ccdb'],[.48,.15,1.3,'#388393'],[.78,.6,.7,'#66b7c5'],[.35,2.9,1,'#155c68']]) {
+    c.beginPath(); c.arc(0,0,radius,start,start+extent); c.strokeStyle=ink; c.lineWidth=.048; c.stroke();
+  }
+  c.restore();
+}
+
+// Optical axes shared by the modules, antenna carrier and outer camera windows.
+// The lid photo (h2725388) is scaled to 1000px wide.
+export const optics = {
+  main: lid(272, 262), macro: lid(237, 391), wide: lid(273, 518),
+  mic: lid(308, 391), flash: lid(416, 242),
+};
+
+// Fold only fixed meshes into their layer's local space. Keep moving parts,
+// instances and transparent surfaces separate for animation and sorting.
+// The explorer page keeps the parts apart, so each can be picked and shown on its own.
+let apart = false;
+export const keepApart = () => { apart = true; };
+const partOf = (mesh, layer) => { for (let o = mesh; o && o !== layer; o = o.parent) if (o.userData.part) return o.userData.part; };
+
+function batchHardware(layer, materials, moving) {
+  if (EDIT && !apart) return; // the editor needs every part on its own
+  if (apart) {
+    const names = new Set(); layer.traverse(o => { if (o.isMesh) names.add(partOf(o, layer)); });
+    for (const name of names) batchPart(layer, materials, moving, name);
+  } else batchPart(layer, materials, moving);
+}
+function batchPart(layer, materials, moving, only) {
+  const batches = new Map(materials.map(material => [material, []]));
+  const collect = parent => {
+    for (const child of parent.children) {
+      if (child === moving) continue;
+      if (child.isGroup) collect(child);
+      if (child.isMesh && !child.isInstancedMesh && (!apart || partOf(child, layer) === only)) batches.get(child.material)?.push(child);
+    }
+  };
+  collect(layer);
+  for (const [material, meshes] of batches) {
+    if (meshes.length < 2) continue;
+    const geometries = meshes.map(mesh => {
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      for (let node = mesh; node !== layer; node = node.parent) {
+        node.updateMatrix();
+        g.applyMatrix4(node.matrix);
+      }
+      return g;
+    });
+    const merged = mergeGeometries(geometries);
+    if (!merged) continue;
+    for (const mesh of meshes) mesh.removeFromParent();
+    const whole = new Mesh(merged, material); if (only) whole.userData.part = only; layer.add(whole);
+  }
+}
+
+const poly = (points, map, shape = new Shape()) => { points.map(p => map(...p)).forEach(([x, y], i) => i ? shape.lineTo(x, y) : shape.moveTo(x, y)); shape.closePath(); return shape; };
+const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const solid = (points, map, depth, bevel = .02, holes = []) => {
+  const s = poly(points, map); for (const h of holes) s.holes.push(poly(h, map, new Path()));
+  const g = new ExtrudeGeometry(s, { depth: Math.max(depth - bevel * 2, .002), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2 });
+  return g.translate(0, 0, bevel);
+};
+// Lay a drawing made in photo pixels over a part.
+const wrap = (g, map, [x0, y0, x1, y1]) => {
+  const [l, t] = map(x0, y0), [r, b] = map(x1, y1), p = g.attributes.position, u = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) - l) / (r - l), (p.getY(i) - b) / (t - b));
+  return g;
+};
+
+// `seat` belongs to the frame and holds the antenna board and the ribbons of the keys.
+export function buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art: images }) {
+  // Everything added since the last call belongs to this part.
+  const tag = name => { for (const layer of [inside, cover, seat]) for (const o of layer.children) o.userData.part ??= name; };
+  let seed = 41; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const art = (area, k, draw) => canvasTexture((area[2] - area[0]) * k, (area[3] - area[1]) * k, c => { c.scale(k, k); c.translate(-area[0], -area[1]); draw(c); });
+  const matte = o => standard({ roughness: .6, metalness: .12, bumpMap: grain, bumpScale: .5, ...o });
+  const tin = standard({ color: 0xb4b2a8, roughness: .5, metalness: 1, envMapIntensity: 1, roughnessMap: brushed, studio: .55 });
+  const steel = standard({ color: 0x92949a, roughness: .42, metalness: 1, envMapIntensity: 1, roughnessMap: brushed, studio: .6 });
+  const gold = standard({ color: 0xd9a441, roughness: .3, metalness: 1, envMapIntensity: 1.2 });
+  const copper = standard({ color: 0xc07a52, roughness: .42, metalness: 1, studio: .6 });
+  const black = matte({ color: 0x15171b });
+  const qr = (c, x, y, s, n = 17, ink = '#cfd3d8') => { c.fillStyle = ink; const q = s / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const e = (a, b) => a >= 0 && a < 5 && b >= 0 && b < 5 && (a % 4 === 0 || b % 4 === 0 || (a === 2 && b === 2)); if (e(i, j) || e(n - 1 - i, j) || e(i, n - 1 - j) || (rnd() > .52 && !((i < 6 && j < 6) || (i > n - 7 && j < 6) || (i < 6 && j > n - 7)))) c.fillRect(x + i * q, y + j * q, q * .96, q * .96); } };
+  const text = (c, s, x, y, size, ink, weight = 500, turn = 0) => { c.save(); c.translate(x, y); c.rotate(turn); c.fillStyle = ink; c.font = `${weight} ${size}px "Segoe UI", Roboto, system-ui, sans-serif`; c.fillText(s, 0, 0); c.restore(); };
+  // VRM24 steps 4, 8 and 17. The long green fasteners and the nickel
+  // screws use the same geometry as the copper ones.
+  const screwMetal = standard({roughness:.39,metalness:.95,studio:.65});
+  const jade = 0x52ad83, nickel = 0xcac6b5, brass = 0xd8a34e;
+  const screws = (parent, list, map, z, r = .115) => {
+    const o = new Object3D();
+    const head = new InstancedMesh(new CylinderGeometry(r,r,.07,20),screwMetal,list.length);
+    const slot = new InstancedMesh(new BoxGeometry(r*1.15,.024,.01),black,list.length*2);
+    list.forEach(([u,v,color=brass],i) => {
+      const [x,y]=map(u,v);
+      o.position.set(x,y,z); o.rotation.set(Math.PI/2,0,0); o.updateMatrix();
+      head.setMatrixAt(i,o.matrix); head.setColorAt(i,new Color(color));
+      for(const k of [0,1]){
+        o.position.z=z+.035; o.rotation.set(0,0,i*.7+k*Math.PI/2); o.updateMatrix();
+        slot.setMatrixAt(i*2+k,o.matrix);
+      }
+    });
+    parent.add(head,slot);
+  };
+
+  // The two assembly films look at opposite sides of the same board.
+  // Register the routed edges before reflecting the display side.
+  const pitch = 1.43/108.9;
+  const rear = (x,y) => [(x-297.6375)*pitch, board(481,233)[1]-(y-251.8)*pitch];
+  const displaySide = (x,y) => rear(595.275-x,y+1.931);
+  const bore = (x,y,r) => Array.from({length:20},(_,i)=>
+    [x+r*Math.cos(i*Math.PI/10),y+r*Math.sin(i*Math.PI/10)]);
+  const on = (points,h,mat,z=.1,bevel=.02) => add(inside,solid(points,board,h,bevel),mat,0,0,z);
+  const [outline,...windows] = [...profile, ...screwHoles.map(([x,y])=>bore(x,y,4))];
+  add(inside,solid(outline,rear,.1,.004,windows),standard({color:0x19191b,roughness:.55,metalness:.28}));
+
+  // Keep the shielding frames open so both component populations are visible.
+  // Bodies, end caps, contacts and pin marks share two instanced meshes; all printing on one side shares one texture.
+  // Contacts per row, from the connector symbols in the schematic.
+  const pairs={J6400:25,J6501:20,J6708:15,J6600:12,J6701:12,J6801:12,J6200:5,J6102:5,J5400:4};
+  const print = standard({color:0xffffff,roughness:.62}), leaf = standard({color:0xb9b5a8,roughness:.46,metalness:.42});
+  const bare=new Set(empty.split(' '));
+  function populate(layer,rows,map,sign,base,frames=[],marks=[]) {
+    const boxes=[], dots=[], caps=[];
+    const pad=(x,y,w,h,z,d,color,r=0)=>boxes.push([x,y,base+sign*(z+d/2),w,h,d,color,r]);
+    for(const [edge,...holes] of frames){
+      const wall=add(layer,solid(edge,map,.088,0,holes),leaf); wall.position.z=sign>0?base:base-.088;
+    }
+    for(const [ref,u,v,width,height,angle] of rows){
+      const [x,y]=map(u,v), w=width*pitch,h=height*pitch, r=-sign*angle*Math.PI/180, kind=ref[0];
+      if(ref.startsWith('TP')){
+        dots.push([x,y,base+sign*.004,w,h,.009,0xe7be71,0]);
+      } else if(pairs[ref]){
+        const tall=h>w, n=pairs[ref], long=tall?h:w, pitchOf=long*.82/n;
+        pad(x,y,w,h,0,.03,0xbab7ae);
+        pad(x,y,w-.03,h-.03,.03,.044,0x141318);
+        pad(x,y,tall?w*.2:long*.8,tall?long*.8:h*.2,.074,.012,0x24242a);
+        for(let j=0;j<n;j++)for(const side of [-1,1]) for(const [at,len,color] of [[.29,.2,0xe8b152],[.5,.1,0xd8c9a4]]){
+          const t=(j-(n-1)/2)*pitchOf, a=side*at;
+          pad(x+(tall?w*a:t),y+(tall?t:h*a),tall?w*len:pitchOf*.52,tall?pitchOf*.52:h*len,at>.4?.012:.074,.009,color);
+        }
+      } else if(ref==='J6101'||ref==='J6201'){
+        // four spring contacts that press on the gold pads of a flex
+        pad(x,y,w,h,0,.05,0x17171b);
+        for(const a of [-1,1])for(const b of [-1,1]) pad(x+a*w*.23,y+b*h*.4,w*.22,h*.13,.05,.03,0xe5bd66);
+      } else if(kind==='J'){
+        const c=Math.cos(r), q=Math.sin(r), rel=(a,b)=>[x+a*c-b*q,y+a*q+b*c];
+        if(Math.abs(w-h)<.04){
+          pad(x,y,w*.96,h*.96,0,.035,0x9a9077,r);
+          for(const [scale,z,color] of [[.77,.044,0xe7bb61],[.51,.06,0x141315],[.21,.074,0xe5cf91]])
+            dots.push([x,y,base+sign*z,Math.min(w,h)*scale,Math.min(w,h)*scale,.021,color,0]);
+        } else {
+          // antenna spring: a folded gold leaf on its solder foot
+          const tall=h>w; pad(x,y,w*.94,h*.94,0,.018,0x9d927c,r);
+          pad(...rel(tall?0:-w*.1,tall?h*.1:0),tall?w*.7:w*.66,tall?h*.66:h*.7,.018,.03,0xdcb468,r);
+          pad(...rel(tall?0:w*.2,tall?-h*.2:0),tall?w*.42:w*.4,tall?h*.4:h*.42,.048,.02,0xf0cd85,r);
+        }
+      } else if('USQY'.includes(kind)||ref.startsWith('FL')){
+        const depth=Math.min(.115,.027+Math.min(w,h)*.21);
+        pad(x,y,w,h,0,.016,0x75685b,r);
+        pad(x,y,w*.97,h*.97,.016,depth,kind==='Y'?0x999989:0x272931,r);
+        caps.push([ref,x,y,w*.95,h*.95,base+sign*(depth+.0175),r,kind==='Y']);
+      } else if(bare.has(ref)){
+        const high=h>w; for(const side of [-1,1]){ const dx=high?0:w*.3*side,dy=high?h*.3*side:0; pad(x+dx*Math.cos(r)-dy*Math.sin(r),y+dx*Math.sin(r)+dy*Math.cos(r),high?w*.86:w*.34,high?h*.34:h*.86,0,.006,0xb9ad8c,r); }
+      } else {
+        const high=h>w, d=Math.min(.072,.012+Math.min(w,h)*.58);
+        const color=kind==='C'?0xa18467:kind==='L'?0x525052:0x212026;
+        pad(x,y,w*.94,h*.94,0,d,color,r);
+        for(const side of [-1,1]){
+          const dx=high?0:w*.37*side,dy=high?h*.37*side:0;
+          pad(x+dx*Math.cos(r)-dy*Math.sin(r),y+dx*Math.sin(r)+dy*Math.cos(r),
+            high?w*.98:w*.21,high?h*.21:h*.98,0,d+.003,0xb7b4a8,r);
+        }
+      }
+    }
+    hardware(layer,new BoxGeometry(1,1,1),boxes); hardware(layer,new CylinderGeometry(.5,.5,1,12).rotateX(Math.PI/2),dots);
+    if(caps.length) label(layer,caps,marks.map(([u,v,size,kind])=>[...map(u,v),size*pitch,kind]),sign);
+  }
+  // Print the part numbers and pin 1 marks: one texture, one mesh.
+  function label(layer,caps,marks,sign) {
+    const size=2048, gap=6, area=caps.reduce((n,c)=>n+c[3]*c[4],0);
+    let scale=Math.sqrt(size*size*.66/area), cells; caps.sort((a,b)=>b[4]-a[4]);
+    for(;;scale*=.96){
+      let x=gap,y=gap,row=0; cells=[];
+      for(const c of caps){ const w=c[3]*scale,h=c[4]*scale; if(x+w+gap>size){x=gap;y+=row+gap;row=0} cells.push([x,y,w,h]); x+=w+gap; row=Math.max(row,h); }
+      if(y+row+gap<=size) break;
+    }
+    const map=canvasTexture(size,size,c=>{
+      c.fillStyle='#24262c'; c.fillRect(0,0,size,size); c.textAlign='center'; c.textBaseline='middle';
+      caps.forEach(([ref,x0,y0,w0,h0,,,light],i)=>{
+        const [x,y,w,h]=cells[i], turn=h>w*1.12, long=turn?h:w, short=turn?w:h, [name,code]=(names[ref]??'').split('|');
+        c.save(); c.beginPath(); c.rect(x-2,y-2,w+4,h+4); c.clip();
+        const tone=c.createLinearGradient(x,y,x+w,y+h); tone.addColorStop(0,light?'#a9a99c':'#2b2d34'); tone.addColorStop(1,light?'#8d8d82':'#212329'); c.fillStyle=tone; c.fillRect(x-2,y-2,w+4,h+4);
+        c.translate(x+w/2,y+h/2); if(turn) c.rotate(-Math.PI/2);
+        c.fillStyle=light?'#34352f':'#c4c2ba';
+        if(name){
+          const fit=(t,most,wide)=>{ c.font='600 100px "Segoe UI", Roboto, sans-serif'; return Math.min(most,100*wide/c.measureText(t).width); };
+          const a=fit(name,short*(code?.27:.42),long*.8); c.font=`600 ${a}px "Segoe UI", Roboto, sans-serif`; c.fillText(name,0,code?-a*.42:0);
+          if(code){ const b=fit(code,a*.66,long*.6); c.fillStyle='#8f9094'; c.font=`500 ${b}px "Segoe UI", Roboto, sans-serif`; c.fillText(code,0,a*.6); }
+        }
+        c.restore();
+        for(const [mx,my,ms,kind] of marks) if(Math.abs(mx-x0)<w0/2+.02&&Math.abs(my-y0)<h0/2+.02){
+          const k=w/w0, px=x+w/2+(mx-x0)*k*sign, py=y+h/2-(my-y0)*k, q=Math.max(1.6,Math.min(ms*k*.3,short*.09));
+          c.fillStyle=light?'#34352f':'#b9b7ae'; c.beginPath();
+          if(kind){ const sx=Math.sign(px-x-w/2)||1, sy=Math.sign(py-y-h/2)||1; c.moveTo(px+sx*q,py+sy*q); c.lineTo(px-sx*q,py+sy*q); c.lineTo(px+sx*q,py-sy*q); } else c.arc(px,py,q,0,7); c.fill();
+        }
+      });
+    });
+    const at=[],uv=[],index=[];
+    caps.forEach(([,x,y,w,h,z,r],i)=>{
+      const [cx,cy,cw,ch]=cells[i], c=Math.cos(r), q=Math.sin(r);
+      for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        const dx=a*w/2, dy=b*h/2; at.push(x+dx*c-dy*q,y+dx*q+dy*c,z);
+        uv.push((cx+cw*(a*sign+1)/2)/size,1-(cy+ch*(1-b)/2)/size);
+      }
+      const n=i*4; index.push(...(sign>0?[n,n+1,n+2,n,n+2,n+3]:[n,n+2,n+1,n,n+3,n+2]));
+    });
+    const sheet=new BufferGeometry(); sheet.setAttribute('position',new Float32BufferAttribute(at,3)); sheet.setAttribute('uv',new Float32BufferAttribute(uv,2)); sheet.setIndex(index); sheet.computeVertexNormals();
+    const ink=print.clone(); ink.map=map; add(layer,sheet,ink);
+  }
+  function hardware(layer,geometry,rows){
+    if(!rows.length) return;
+    const mesh=new InstancedMesh(geometry,standard({metalness:.43,roughness:.48}),rows.length);
+    const node=new Object3D(),ink=new Color();
+    rows.forEach(([x,y,z,w,h,d,color,turn],i)=>{
+      node.position.set(x,y,z); node.rotation.z=turn; node.scale.set(w,h,d);
+      node.updateMatrix(); mesh.setMatrixAt(i,node.matrix); mesh.setColorAt(i,ink.setHex(color));
+    });
+    layer.add(mesh);
+  }
+  populate(inside,rearFace,rear,1,.1,bottomFrames,bottomMarks);
+  populate(inside,displayFace,displaySide,-1,0,topFrames,topMarks);
+  // Gold rings around the screw holes, reference dots and the lettering of the bare board, on one sheet.
+  { const [x0,y0,x1,y1]=[36,250,560,594], k=2048/(x1-x0), sheet=canvasTexture(2048,Math.round((y1-y0)*k),c=>{
+      c.scale(k,k); c.translate(-x0,-y0); c.strokeStyle='#8f7440'; c.lineWidth=1.3;
+      for(const [x,y] of screwHoles){ c.beginPath(); c.arc(x,y,5,0,7); c.stroke(); }
+      c.fillStyle='#d9b264'; for(const [x,y,q] of fiducials){ c.beginPath(); c.arc(x,y,q,0,7); c.fill(); }
+      c.textAlign='center'; c.textBaseline='middle';
+      for(const [t,x,y,h,turn] of legend){ c.save(); c.translate(x,y); c.rotate(turn*Math.PI/180); c.font=`500 ${h*1.3}px "Segoe UI", Roboto, sans-serif`; c.fillStyle=t.startsWith('GL')?'#c9c7bf':'#b88a56'; c.fillText(t,0,0); c.restore(); }
+    }), [a,b]=rear(x0,y1), [u,v]=rear(x1,y0);
+    add(inside,new PlaneGeometry(u-a,v-b),standard({map:sheet,transparent:true,roughness:.5,metalness:.35,polygonOffset:true,polygonOffsetFactor:-2}),(a+u)/2,(b+v)/2,.1012); }
+  // K7301: the bracket at the lower left edge. K7302: the plate with the M1.2 insert. Beside them the clip of the top antenna.
+  add(inside,solid(bracket[0],rear,.045,.006,[bore(63.05,580,7.4)]),leaf,0,0,.102);
+  add(inside,solid(nut[0],rear,.022,.004),leaf,0,0,.101); add(inside,solid(bore(352.7,340.1,7.35),rear,.111,.004,[bore(352.7,340.1,4.6)]),leaf,0,0,.101);
+  for(const [edge,...holes] of clip) add(inside,solid(edge,rear,.13,.006,holes),leaf,0,0,.101);
+
+  tag('board');
+  // front camera and earpiece, seen from behind
+  const front = art([440,215,534,305], 3, c => {
+    c.fillStyle='#17191d'; c.fillRect(440,215,94,90);
+    c.fillStyle='#c59751'; c.beginPath(); c.roundRect(451,229,66,64,5); c.fill();
+    c.fillStyle='#272628';
+    for (const [x,y,r] of [[462,237,4],[470,242,5],[506,236,5],[499,241,4],
+      [460,257,5],[482,254,7],[488,245,6],[481,265,5],[509,273,5],[464,282,6],[501,286,4]]) {
+      c.beginPath(); c.arc(x,y,r,0,7); c.fill();
+    }
+  });
+  add(inside, wrap(solid(box(442,220,530,304), board, .3, .02), board, [440,215,534,305]),
+    standard({map:front,roughness:.44,metalness:.55}), 0,0,-.02);
+  tag('selfie');
+  // Upper receiver beside the selfie camera. Keep it with the board when
+  // exploded. Mobline POCO F3 speaker, registered against r36 and V1.
+  const earArea = [534,212,689,342];
+  const ear = art(earArea,3,c=>{
+    c.fillStyle='#111419'; c.fillRect(534,212,155,130);
+    c.fillStyle='#181b20'; c.fillRect(541,222,140,107);
+    // Light matrix on a black case with a vertical batch marking.
+    c.fillStyle='#d3cfc0';
+    for(let row=0;row<16;row++) for(let col=0;col<16;col++) {
+      const edge = row===0 || col===15;
+      if (!col || row===15 || (edge ? (row+col)%2===0 : rnd()>.5))
+        c.fillRect(582+col*3.15,231+row*3.15,3.2,3.2);
+    }
+    text(c,'GA11A811',657,284,13,'#999a99',400,-Math.PI/2);
+    c.fillStyle='#a48346'; c.fillRect(681,256,5,38);
+  });
+  add(inside,wrap(solid(box(536,214,686,340),board,.29,.025),board,earArea),
+    standard({map:ear,roughness:.56,metalness:.33}),0,0,-.045);
+  on(box(584,209,641,216),.062,black,.123,.008);
+  const flange = [[545,310],[583,310],[586,302],[638,302],[641,310],
+    [675,310],[675,332],[625,332],[622,328],[617,328],[614,332],
+    [562,332],[560,328],[554,328],[551,332],[545,332]];
+  add(inside,solid(flange,board,.017,.003,[[570,322],[598,311],[626,311],[651,322]]
+    .map(([x,y])=>bore(x,y,5))),steel,0,0,.245);
+  // Two steel ears with green screws hold it to the frame, underneath the motherboard.
+  for (const [x,y] of [[556.4,358],[698,344]]) add(inside,solid(bore(x,y,15),board,.02,.004,[bore(x,y,7)]),steel,0,0,-.09);
+  screws(inside,[[556.4,358,jade],[698,344,jade]],board,-.045,.1);
+  add(inside,solid(box(550,233,672,324),board,.025,.008),steel,0,0,-.069);
+  for(const x of [557,612]) for(const y of [239,280])
+    add(inside,solid(box(x,y,x+49,y+36),board,.012,.004),black,0,0,-.08);
+  // Amber flex curls across the board and terminates in two spring contacts.
+  const spring = [[683,260],[689,260],[689,281],[699,283],[716,278],[727,279],
+    [728,265],[747,267],[751,273],[751,305],[741,305],[740,311],[727,309],
+    [726,299],[713,296],[693,301],[684,301]];
+  on(spring,.016,copper,.226,.002);
+  for(const y of [272,289]) {
+    on(box(728,y,749,y+14),.011,gold,.243,.002);
+    on([[687,y+14],[699,y+13],[714,y+9],[730,y+10],[730,y+13],[714,y+12],
+      [699,y+16],[687,y+17]],.006,gold,.243,0);
+  }
+
+  tag('earpiece');
+  // rear cameras
+  const flexTile = canvasTexture(128, 128, c => { c.fillStyle = '#c07a2a'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#8f5618'; c.lineWidth = 3; for (let i = -8; i < 16; i++) { c.beginPath(); c.moveTo(i * 12, 0); c.lineTo(i * 12 + 128, 128); c.moveTo(i * 12 + 128, 0); c.lineTo(i * 12, 128); c.stroke(); } });
+  flexTile.wrapS = flexTile.wrapT = RepeatWrapping; flexTile.repeat.set(1.6, 1.6);
+  const printed = (parent, w, h, x, y, z, draw, k = 220) => { const g = slab(w, h, .015, .006, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return add(parent, g, new MeshStandardMaterial({ transparent: true, roughness: .5, map: canvasTexture(w * k, h * k, c => draw(c, w * k, h * k)) }), x, y, z); };
+  // The flex leads turn through the board openings, with their contacts facing down.
+  const cable = (from, [dx,dy], half, width, [tx,ty], [pw,ph], lines) => {
+    const [cx,cy] = board(tx,ty);
+    const plate = solid(box(-pw/2,-ph/2,pw/2,ph/2), (u,v)=>[u,v], .054, .012);
+    add(inside,plate,steel,cx,cy,.184);
+    printed(inside, pw*.66, ph*.66, cx,cy,.241, (c,W,H) => {
+      c.fillStyle = '#363639'; c.fillRect(0,0,W,H);
+      const step = Math.min(W,H)/10;
+      c.fillStyle='#c3c1b7';
+      for (let i=0;i<W/step;i++) for(let j=0;j<H/step;j++)
+        if (rnd()>.49) c.fillRect(i*step,j*step,step,step);
+    });
+    const map = canvasTexture(256,192,(c,W,H) => {
+      c.fillStyle='#713a17'; c.fillRect(0,0,W,H);
+      for (let i=4;i<W;i+=9) {
+        c.fillStyle='#af6225'; c.fillRect(i,0,3,H);
+        c.fillStyle='#df954645'; c.fillRect(i+3,0,1,H);
+      }
+      c.fillStyle='#371e0dc0'; c.fillRect(0,56,W,lines.length*44+8);
+      c.textAlign='center';
+      lines.forEach((t,i)=>text(c,t,W/2,92+i*44,39,'#f7e7cd',700));
+    });
+    const edge = (dx ? pw : ph)*.42;
+    const start = [from[0]+dx*(half-.018), from[1]+dy*(half-.018)];
+    const end = [cx-dx*edge,cy-dy*edge];
+    const line = new CatmullRomCurve3([
+      new Vector3(...start,.155),
+      new Vector3(start[0]+dx*.045,start[1]+dy*.045,.245),
+      new Vector3(end[0]-dx*.045,end[1]-dy*.045,.265),
+      new Vector3(...end,.216)
+    ]);
+    const N = 12, g = new PlaneGeometry(1,1,1,N), p = g.attributes.position, at = new Vector3();
+    for (let i=0;i<=N;i++) {
+      line.getPoint(i/N,at);
+      const w = width*.5;
+      p.setXYZ(i*2,at.x+dy*w,at.y-dx*w,at.z);
+      p.setXYZ(i*2+1,at.x-dy*w,at.y+dx*w,at.z);
+    }
+    g.computeVertexNormals();
+    add(inside,g,standard({map, roughness:.46, metalness:.24, side:DoubleSide}));
+  };
+  // Rear modules from user2/11. The main and ultrawide cans have folded
+  // corners, while the macro has a black moulded shell and a smaller pupil.
+  const shell = standard({color:0x1c1d21,roughness:.52,metalness:.28});
+  const barrel = standard({color:0x16181c,roughness:.39,metalness:.4,side:DoubleSide,studio:.28});
+  const lensGlass = physical({
+    map:canvasTexture(192,192,c=>paintGlass(c,96,96,96)),
+    roughness:.48, metalness:.15, clearcoat:.5, clearcoatRoughness:.12, studio:.15
+  });
+  const camera = (name,w,cut,aperture,lines,socket,dx) => {
+    const center = optics[name], h = w/2, metal = name !== 'macro';
+    const g = new Group(); g.position.set(...center,-.065); inside.add(tune('camera-' + name, g));
+    const oct = (r,k) => [[-r+k,-r],[r-k,-r],[r,-r+k],[r,r-k],[r-k,r],[-r+k,r],[-r,r-k],[-r,-r+k]];
+    const id = (x,y)=>[x,y], z = name==='main' ? .465 : .39;
+    add(g,solid(oct(h,.04),id,z-.045,.017),shell);
+    const r = h*(metal ? .854 : .93);
+    add(g,solid(oct(h-.008,cut),id,.065,.012),metal ? steel : shell,0,0,z-.06);
+    if (metal) {
+      add(g,solid(oct(h-.021,cut),id,.021,.004,[oct(h-.045,cut-.009)]),tin,0,0,z);
+      for (const sign of [-1,1]) {
+        add(g,new BoxGeometry(.023,w*.39,.12),tin,sign*(h-.004),0,z-.095);
+      }
+    }
+    // Recessed optical stack, with a retaining flange and focus collar.
+    const profile = [[1,0],[1,.034],[.96,.052],[.88,.052],[.86,.048],[.83,.084],
+      [.8,.094],[.73,.094],[.695,.14],[.64,.155],[.57,.155],[.51,.129],
+      [aperture+.055,.092],[aperture,.092],[aperture,.071]];
+    const ring = new LatheGeometry(profile.map(([a,b])=>new Vector2(a*r,b)),48);
+    add(g,ring.rotateX(Math.PI/2),barrel,0,0,z);
+    for (let i=0;i<8;i++) {
+      const q=i*Math.PI/4+Math.PI/8;
+      const tab=add(g,new BoxGeometry(.04,r*.22,.028),shell,Math.cos(q)*r*.97,Math.sin(q)*r*.97,z+.052);
+      tab.rotation.z=q;
+    }
+    add(g,new CircleGeometry(r*aperture,40),lensGlass,0,0,z+.075);
+    cable(center,[dx,0],h,w*.6,socket,[.34,dx > 0 ? .9 : .86],lines);
+  };
+  camera('main',1.17,.26,.348,['A48N03J'],[369,361],1); tag('cameraMain');
+  camera('macro',.84,.055,.24,['OFF2406','YL353 A0'],[127,486],-1); tag('cameraMacro');
+  camera('wide',.84,.14,.39,['F5S07D','R1331'],[167,611],-1); tag('cameraWide');
+  cable(board(486,262),[0,-1],.4,.54,[479,355],[.72,.28],['R1305']);
+  // selfie camera: its lens looks towards the display
+  { const [a, b] = board(486, 262), g = new Group(); g.position.set(a, b, -.04); g.rotation.y = Math.PI; inside.add(tune('selfie', g)); add(g, new CylinderGeometry(.36, .4, .1, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), black); add(g, new CylinderGeometry(.22, .25, .14, 40).rotateX(Math.PI / 2), standard({ color: 0x0b0c0f, roughness: .3, metalness: .4 }), 0, 0, .06); add(g, new CircleGeometry(.09, 24), physical({ color: 0x0a1522, roughness: .05, clearcoat: 1 }), 0, 0, .132); printed(g, .53, .16, 0, -.55, .02, (c, W, H) => {
+      c.fillStyle='#422b1c'; c.fillRect(0,0,W,H);
+      c.textAlign='center'; text(c,'A20S11N', W/2, H*.75, H*.7,'#f3e6d2',700);
+    }); }
+
+  tag('selfie');
+  // graphite sheet over the chips, running down across the battery
+  const crease = canvasTexture(512, 512, c => { c.fillStyle = '#808080'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 120; i++) { const x = rnd() * 512, y = rnd() * 512, a = rnd() * 7, l = 60 + rnd() * 190; c.strokeStyle = rnd() > .5 ? '#9a9a9a30' : '#66666630'; c.lineWidth = 8 + rnd() * 34; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * .5 + 12, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });
+  const sheet = physical({ color: 0x0e0f12, roughness: .3, metalness: .55, clearcoat: .7, clearcoatRoughness: .25, bumpMap: crease, bumpScale: .8, envMapIntensity: 1.25 });
+  const S = [220, 390, 780, 1010];
+  add(cover, wrap(solid([[470, 640], [690, 640], [690, 762], [704, 770], [704, 850], [668, 905], [668, 1000], [236, 1000], [232, 762], [470, 762]], board, .02, .004), board, S), sheet, 0, 0, -.16);
+
+  tag('graphite');
+  // ---- battery BM4Y
+  const bw = 6.6, bh = 8.5, bx = .1, by = -1.3;
+  add(inside, slab(bw, bh, .16, .5, .1, 4), standard({ color: 0x1a1b1f, roughness: .42, metalness: .35, bumpMap: grain, bumpScale: .3 }), bx, by, .24);
+  add(inside, slab(bw - .12, .22, .06, .34, .04, 3), standard({ color: 0x101114, roughness: .3, metalness: .4 }), bx, by + bh / 2 + .075, -.012);
+  for (const x of [-1, 1]) add(inside, new CylinderGeometry(.075, .075, bh - .1, 14), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx + x * (bw / 2 - .02), by, .13);
+  for (const y of [-1, 1]) add(inside, new CylinderGeometry(.06, .06, bw - .2, 14).rotateZ(Math.PI / 2), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx, by + y * (bh / 2 - .02), .15);
+  const face = slab(bw - .16, bh - .16, .1, .004, 0), fp = face.attributes.position; for (let i = 0; i < fp.count; i++) face.attributes.uv.setXY(i, fp.getX(i) / (bw - .16) + .5, fp.getY(i) / (bh - .16) + .5);
+  add(inside, face, physical({ map: images.battery, roughness: .5, metalness: .1, clearcoat: .35, clearcoatRoughness: .32, bumpMap: grain, bumpScale: .15, studio: .7 }), bx, by, .246);
+  const backing = canvasTexture(600,780,c=>{
+    c.fillStyle='#17191d'; c.fillRect(0,0,600,780);
+    const foil=c.createLinearGradient(0,0,600,0);
+    foil.addColorStop(0,'#555a63'); foil.addColorStop(.08,'#999da6'); foil.addColorStop(.42,'#646a74');
+    foil.addColorStop(.94,'#989ba2'); foil.addColorStop(1,'#5f636b');
+    c.fillStyle=foil; c.fillRect(17,47,570,706);
+    c.fillStyle='#111419'; c.fillRect(100,47,230,40);
+    for(let i=0;i<32;i++) for(let j=0;j<39;j++){
+      const x=27+i*17.7, y=58+j*18;
+      if(x>97 && x<332 && y<90) continue;
+      c.beginPath(); c.arc(x,y,5.6,0,Math.PI*2); c.fill();
+    }
+    c.fillStyle='#ffffff28'; c.fillRect(17,47,12,706); c.fillRect(564,47,16,706);
+  });
+  const reverse = add(inside,new PlaneGeometry(bw-.18,bh-.19),
+    standard({map:backing,roughness:.58,metalness:.34,studio:.4}), bx,by,-.263);
+  reverse.rotation.y=Math.PI;
+  // Continue the printed orange pull strip over the rounded right edge.
+  const edgeTape = new PlaneGeometry(1,1,8,1);
+  for(let i=0;i<18;i++) {
+    const t=(i%9)/8, a=t*Math.PI*.95;
+    edgeTape.attributes.position.setXYZ(i,bx+bw/2-.09+.159*Math.sin(a),
+      by+(i<9?4.11:-3.68),.075+.17*Math.cos(a));
+    edgeTape.attributes.uv.setXY(i,.986+t*.014,i < 9 ? .996 : .058);
+  }
+  edgeTape.computeVertexNormals();
+  add(inside,edgeTape,standard({map:images.battery,roughness:.46,metalness:.13,side:DoubleSide}));
+  // Battery protection flex folds left to meet the short connector (i2721573).
+  const terminal = [[628,695],[693,695],[693,744],[736,744],[773,773],
+    [773,806],[700,806],[685,789],[642,789],[628,779]];
+  const flexBounds=[620,680,780,810];
+  const flexMap=art(flexBounds,3,c=>{
+    c.fillStyle='#151619'; c.fillRect(620,680,160,130);
+    for(let i=0;i<5;i++){
+      c.strokeStyle='#393a3f'; c.lineWidth=1.7; c.beginPath();
+      c.moveTo(650+i*5,709); c.lineTo(650+i*5,750);
+      c.quadraticCurveTo(650+i*5,782-i*5,685,782-i*5); c.lineTo(751,782-i*5); c.stroke();
+    }
+    c.fillStyle='#d8d3c6'; c.beginPath(); c.arc(641,765,7,0,7); c.fill();
+    text(c,'TH  B+',637,739,8,'#c5c7c9'); text(c,'BS  ID',637,748,8,'#c5c7c9');
+  });
+  add(inside,wrap(solid(terminal,board,.032,.006),board,flexBounds),standard({map:flexMap,roughness:.48}),-.185,.064,.25);
+  // its plug sits on J5400
+  add(inside,solid(box(-.31,-.15,.31,.15),(x,y)=>[x,y],.098,.01),steel,...rear(409.05,574.65),.193);
+
+  tag('battery');
+  // Ribbon from the MAIN socket to the charging board, traced from user2/23.
+  const top = rear(329.7,569), bottom = lower(523,638);
+  const loose = (x,y) => {
+    const t = (y-30)/525.5;
+    return [top[0]+(x-125)/54+t*(bottom[0]-top[0]+10/54),top[1]+(bottom[1]-top[1])*t];
+  };
+  const R = [85, 16, 160, 570];
+  const ribbon = art(R, 5, c => {
+    c.fillStyle = '#15171b'; c.fillRect(85, 16, 75, 554); c.strokeStyle = '#1f2228'; c.lineWidth = .7; for (let i = 0; i < 30; i++) { c.beginPath(); c.moveTo(95 + i * 2, 20); c.lineTo(95 + i * 2, 570); c.stroke(); }
+    text(c, 'MAIN', 105, 94, 11, '#e8ebef', 500); text(c, 'SUB', 113, 474, 11, '#e8ebef', 500); text(c, '3610K11M0A', 101, 200, 10, '#dfe3e8', 500, Math.PI / 2); text(c, 'FPV01', 101, 264, 5, '#dfe3e8', 500, Math.PI / 2);
+    c.strokeStyle = '#e8ebef'; c.lineWidth = 1; c.strokeRect(114, 184, 6, 106); c.beginPath(); c.moveTo(108, 184); c.lineTo(117, 168); c.lineTo(126, 184); c.closePath(); c.fillStyle = '#15171b'; c.fill(); c.stroke();
+    c.fillStyle = '#30343b'; c.fillRect(98, 494, 48, 8); c.fillRect(98, 507, 48, 2);
+  });
+  add(cover, wrap(solid([[97,36],[151,36],[151,94],[156,137],[156,408],[145,465],[145,535],[138,545],[94,545],[100,530],[100,395],[97,384]], loose, .03, .006), loose, R), standard({ map: ribbon, roughness: .4, metalness: .3 }), 0, 0, -.12);
+  add(cover, solid(box(97, 22, 153, 38), loose, .09, .012), steel, 0, 0, -.15); add(cover, solid(box(90, 543, 140, 568), loose, .09, .012), steel, 0, 0, -.15);
+
+  tag('mainCable');
+  // ---- lower end: charging board, SIM reader, motor
+  const reader = new Group();
+  tune('displayFlex', reader);
+  const down = (points, h, material, z = 0, bevel = .015) => add(reader, solid(points, lower, h, bevel), material, 0, 0, z);
+  // MobileSentrix 107082120720, front of board cropped to 780 x 445.
+  const port = (x,y) => lower(352+x*.36,588+y*.37);
+  const border = [[0,288],[9,279],[91,279],[110,266],[110,202],[120,192],
+    [164,192],[177,179],[177,55],[188,40],[427,40],[428,55],[436,65],
+    [449,69],[462,64],[469,53],[469,40],[664,40],[682,32],[696,6],[765,6],
+    [779,20],[779,110],[750,143],[750,348],[730,366],[730,386],[619,386],
+    [600,405],[560,405],[545,372],[269,372],[246,407],[131,407],[112,390],[8,390],[0,370]];
+  const eyes = [[61,333],[708,182]];
+  const drill = (x,y) => Array.from({length:20},(_,i)=>[x+25*Math.cos(i*Math.PI/10),y+25*Math.sin(i*Math.PI/10)]);
+  const L = [0,0,780,445];
+  const small = art(L,1,c=>{
+    c.fillStyle='#19191d'; c.fillRect(0,0,780,445);
+    c.lineWidth=3; c.strokeStyle='#383438';
+    for(let i=0;i<5;i++){
+      c.beginPath(); c.moveTo(270,55+i*11); c.lineTo(315,55+i*11);
+      c.lineTo(337,77+i*11); c.lineTo(605,77+i*11); c.lineTo(700,22+i*11); c.stroke();
+    }
+    for(const [x,y] of eyes) {
+      c.strokeStyle='#c8a571'; c.lineWidth=11; c.beginPath(); c.arc(x,y,36,.15,5.85); c.stroke();
+    }
+    for(const [x,y,n,m] of [[194,163,3,2],[140,341,6,4],[610,194,2,3],[611,264,5,4],[267,194,4,1],[308,78,1,7]]) {
+      for(let i=0;i<n;i++) for(let j=0;j<m;j++){
+        c.fillStyle='#786858'; c.fillRect(x+13*i,y+14*j,9,10);
+        c.fillStyle='#dad7c9'; c.fillRect(x+13*i+2,y+14*j+1,5,5);
+      }
+    }
+    text(c,'4–6',197,314,31,'#d8be91',600);
+    text(c,'MCHMK40–5G',715,226,18,'#d8be91',600,Math.PI/2);
+    text(c,'CY2106C',689,241,19,'#d8be91',600,Math.PI/2);
+  });
+  add(inside,wrap(solid(border,port,.1,.005,eyes.map(p=>drill(...p))),port,L),
+    standard({map:small,roughness:.52,metalness:.3}));
+  const block = (x,y,w,h,z,d,material) =>
+    add(inside,new BoxGeometry(w*.36/109.7,h*.37/109.7,d),material,...port(x,y),z+d/2);
+  // Recessed FPC connector with two rows of contacts and folded end stops.
+  block(476,133,291,71,.1,.046,steel);
+  block(476,133,268,59,.146,.038,black);
+  for(const x of [341,612]) block(x,133,19,63,.145,.055,tin);
+  for(let i=0;i<20;i++) for(const y of [112,154]) block(374+10.7*i,y,5,19,.184,.009,gold);
+  block(159,263,58,84,.1,.07,steel);
+  block(159,263,42,66,.17,.027,tin);
+  for(const y of [79,131]) {
+    block(235,y,71,34,.1,.022,tin);
+    block(239,y,55,21,.124,.023,gold).rotation.y=-.23;
+  }
+  for(const [x,y] of [[235,238],[235,361],[581,238],[581,361]]) {
+    block(x,y,39,66,.1,.02,gold);
+    add(inside,solid(box(x-15,y-27,x+15,y+27),port,.061,.018),tin,0,0,.12);
+  }
+  block(724,68,72,60,.1,.035,steel);
+  add(inside,new CylinderGeometry(.082,.082,.04,18).rotateX(Math.PI/2),gold,...port(724,68),.152);
+
+  // Stamped SIM cage and the tape over its spring contacts.
+  down([[635,548],[649,535],[773,535],[792,552],[792,728],[636,728]],.2,black,0,.015);
+  down(box(645,545,784,722),.036,tin,.2,.007);
+  down(box(657,550,776,661),.015,shell,.236,.003);
+  for(let i=0;i<6;i++) {
+    const x=655+i*23;
+    down(box(x,666,x+9,680),.006,black,.237,.001);
+    add(reader,new CylinderGeometry(.027,.027,.012,10).rotateX(Math.PI/2),black,...lower(x+4,692),.24);
+    if(i%2) down(box(x-4,703,x+10,716),.008,steel,.237,.002);
+  }
+  for(const x of [641,786]) for(const y of [566,615,681])
+    down(box(x-4,y-12,x+4,y+12),.06,steel,.192,.008);
+
+  // Alioth assembly drawing, pp. 2 and 59. J6400 carries both UIMs and
+  // MIPI DSI on a single 50-contact plug. The tray slides out of this part.
+  const head = rear(195.7,572), foot = lower(714,535);
+  const flex = (x,y) => [head[0]+(x-75)*(foot[0]-head[0])/136,
+    head[1]+(y-58)*(foot[1]-head[1])/420];
+  const bounds = [50,50,232,481];
+  const film = art(bounds,3,c=>{
+    c.fillStyle='#11151d'; c.fillRect(50,50,182,431);
+    c.strokeStyle='#232833'; c.lineWidth=.35;
+    for(let i=0;i<14;i++){
+      c.beginPath(); c.moveTo(60+2.2*i,70); c.lineTo(60+2.2*i,342-i*1.45);
+      c.lineTo(196+i*2,463); c.stroke();
+    }
+    text(c,'3650K11M0A  >  FS2  •  L',69,181,13,'#c4c8d0',500,Math.PI/2);
+    c.fillStyle='#343844'; c.fillRect(183,446,48,4);
+  });
+  const path = [[57,76],[93,76],[93,320],[95,326],[215,439],[227,457],
+    [227,465],[195,465],[191,458],[161,445],[60,350],[56,341]];
+  const tail = wrap(solid(path,flex,.03,.004),flex,bounds);
+  // The reverse has unprinted black polyimide and a narrow exposed test pad.
+  const {normal,uv} = tail.attributes;
+  for(let i=0;i<normal.count;i++) if(normal.getZ(i)<-.99) uv.setXY(i,.04,.02);
+  add(reader,tail,standard({map:film,roughness:.47,metalness:.21}),0,0,-.313);
+  add(reader,solid(box(57,120,59,145),flex,.006,0),gold,0,0,-.319);
+  // Fold up at each end of the battery bay. Extrude the side profile
+  // across the width of the flex to keep the two bends continuous.
+  const fold = (left,right,profile) => {
+    const side = solid(profile,(y,z)=>[-z,flex(75,y)[1]],flex(right,0)[0]-flex(left,0)[0],0);
+    add(reader,side.rotateY(Math.PI/2),black,flex(left,0)[0],0,0);
+  };
+  fold(57,93,[[76,-.313],[73,-.266],[71,.155],[68,.19],[61,.19],
+    [61,.22],[69,.22],[72.3,.161],[74.4,-.256],[76,-.283]]);
+  add(reader,solid(box(51,52,99,64),flex,.065,.009),steel,0,0,.186);
+  fold(195,227,[[465,-.313],[468,-.295],[473,-.048],[476,-.025],[482,-.025],
+    [482,.005],[475,.005],[472,-.028],[467,-.267],[465,-.283]]);
+  down([[639,549],[653,537],[773,537],[787,552],[787,701],[779,702],
+    [779,721],[652,721],[652,706],[639,706]],.032,tin,-.032,.006);
+  // OLED tail mates with the vertical receptacle alongside the SIM cage.
+  down([[785,552],[812,552],[819,563],[851,563],[851,682],[785,682]],.063,black,.006,.006);
+  down(box(813,569,845,675),.035,steel,.069,.004);
+  down(box(817,573,841,671),.024,black,.104,.003);
+  for(let i=0;i<20;i++) for(const side of [-1,1])
+    add(reader,new BoxGeometry(.046,.019,.009),gold,
+      oledSocket[0]+side*.073,oledSocket[1]+(i-9.5)*.041,.132);
+
+  tag('usbBoard');
+  // vibration motor: steel can, black tape with a round code, two gold contacts
+  { const [a, b] = lower(555, 559), m = new Group(); m.position.set(a, b, 0); inside.add(tune('motor', m));
+    add(m, slab(.86, .78, .07, .32, .035, 4), steel, 0, 0, .32); add(m, slab(.76, .7, .03, .008, .002, 1), matte({ color: 0x1a1d21, roughness: .8 }), .02, 0, .328);
+    printed(m, .4, .4, .02, .02, .332, (c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.clip(); c.fillStyle = '#c6c9cc'; c.fillRect(0, 0, W, H); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) if (rnd() > .52) { c.fillStyle = '#4c5055'; c.fillRect(i * W / 16, j * H / 16, W / 16, H / 16); } });
+    for (const x of [.17, .35]) { add(m, slab(.16, .2, .02, .04, .008, 2), gold, x, -.47, .12); add(m, new CylinderGeometry(.018, .018, .01, 12).rotateX(Math.PI / 2), black, x, -.47, .122); } }
+
+  tag('motor');
+  // ---- USB-C: a folded steel shell with its rubber seal, seen from both sides of the charging board
+  { const [a, b] = lower(497, 714), u = new Group(); u.position.set(a, b, .16); inside.add(tune('usb', u));
+    const oval = (w, h, hole) => { const s = new Shape(), k = h / 2, x = w / 2 - k; s.absarc(x, 0, k, -Math.PI / 2, Math.PI / 2); s.absarc(-x, 0, k, Math.PI / 2, Math.PI * 1.5); if (hole) { const p = new Path(), q = hole / 2, z = w / 2 - k; p.absarc(z, 0, q, -Math.PI / 2, Math.PI / 2); p.absarc(-z, 0, q, Math.PI / 2, Math.PI * 1.5); s.holes.push(p); } return s; };
+    const along = (shape, L) => new ExtrudeGeometry(shape, { depth: L, bevelEnabled: false, curveSegments: 16 }).rotateX(Math.PI / 2);
+    add(u, along(oval(.92, .34, .26), .54), steel, 0, .3, 0); add(u, along(oval(1.02, .39, .34), .055), black, 0, -.237, 0); add(u, new BoxGeometry(.62, .5, .06), matte({ color: 0x0d0e10 }), 0, -.1, 0); for (let i = 0; i < 8; i++) add(u, new BoxGeometry(.03, .16, .066), gold, -.24 + i * .069, -.27, 0);
+    add(u,new BoxGeometry(.79,.19,.024),tin,0,.19,.176);
+    add(u,new BoxGeometry(.83,.018,.011),steel,0,.09,.188);
+    for(let i=0;i<5;i++) add(u,new CylinderGeometry(.018,.018,.009,10).rotateX(Math.PI/2),steel,(i-2)*.065,.195,.189);
+    for(const x of [-.505,.505]) for(const y of [.2,-.12]) add(u,new BoxGeometry(.13,.10,.03),steel,x,y,-.05);
+    // parts on the side that faces the display
+    for (const [x, y, w, h, c] of [[430, 612, 30, 14, 0], [466, 612, 30, 14, 0], [584, 614, 36, 14, 1], [598, 634, 26, 14, 0], [455, 634, 26, 24, 2], [512, 632, 14, 12, 2], [530, 632, 14, 12, 2], [548, 630, 14, 12, 2], [402, 712, 16, 20, 2]]) { const [p, q] = lower(x, y); add(inside, new BoxGeometry(w / 110, h / 110, .06), [gold, tin, black][c], p, q, -.03); }
+    for (let i=0;i<12;i++) block(296+i*20,223,10,36,-.055,.055,gold);
+    for (const [x,y,n] of [[197,88,5],[310,126,6],[575,82,4],[672,267,3]]) {
+      for (let i=0;i<n;i++) block(x+i*14,y,8,16,-.035,.035,tin);
+    }
+  }
+  tag('usbBoard');
+  // The small antenna board at the lower left, drawn beside the motherboard on the same page.
+  { const [ax,ay]=lower(132,617), [cx,cy]=[116.55,372.65], small=(x,y)=>[ax+(x-cx)*pitch,ay-(y-cy)*pitch], holes=[[111.15,317.6],[121.1,422.6]];
+    add(seat,solid(antennaBoard[0],small,.1,.006,holes.map(([x,y])=>bore(x,y,6.1))),standard({color:0x1b1d20,roughness:.55,metalness:.25}));
+    for(const [x,y] of holes){ add(seat,new TorusGeometry(.083,.012,8,28),steel,...small(x,y),.1); add(seat,new CylinderGeometry(.05,.05,.02,20).rotateX(Math.PI/2),black,...small(x,y),.07); }
+    populate(seat,antenna,small,1,.1); }
+  tag('antennaBoard');
+  // The white coax stays on the charging board. The black wire below
+  // is tethered to the loudspeaker and bows out as that module rolls over.
+  const white = [port(724,68),lower(604,585),lower(622,540),lower(660,516),lower(800,512),
+    lower(866,505),lower(874,470),[3.5,-4],[3.5,0],[3.5,2.6],[3.47,3.4],
+    [3.36,3.98],rear(545.37,510.54)];
+  const line = new CatmullRomCurve3(white.map(([x,y])=>new Vector3(x,y,.19)));
+  add(inside,new TubeGeometry(line,120,.033,8),standard({color:0xe9eaec,roughness:.45,metalness:.05}));
+  const jack = rear(523.75,546.07);
+  // Folded metal plugs on the round sockets: J0300 takes the white cable, J0301 the black one.
+  for(const [p,turn] of [[white[0],0],[white.at(-1),.24],[jack,.62]]) {
+    const plug=new Group(); plug.position.set(...p,.17); plug.rotation.z=turn; inside.add(plug);
+    add(plug,new CylinderGeometry(.092,.092,.05,24).rotateX(Math.PI/2),leaf,0,0,.03);
+    add(plug,new BoxGeometry(.13,.15,.045),leaf,0,-.11,.03); add(plug,new BoxGeometry(.1,.08,.06),leaf,0,-.215,.03);
+  }
+
+  tag('coax');
+  // Fingerprint and power key flex. It plugs into the top of the board below the ultrawide camera
+  // (J6102), drops over the board's edge and runs down beside the battery to the key.
+  { const [px, py] = rear(105.13, 576.19), g = tune('keyFlex', new Group()), at = (x, y) => [x, y]; inside.add(g);
+    const amber = physical({ map: flexTile, roughness: .4, metalness: .25, clearcoat: .6, side: DoubleSide }), pale = standard({ color: 0xf0d9a8, roughness: .5 });
+    // stiffener plate over the plug, with its four small lugs
+    add(g, solid(box(px - .23, py - .125, px + .23, py + .125), at, .045, .006), black, 0, 0, .125);
+    const plate = [[-.25, .13], [-.21, .13], [-.19, .155], [.19, .155], [.21, .13], [.25, .13], [.25, .08], [.235, .06], [.235, -.06], [.25, -.08], [.25, -.13], [.21, -.13], [.19, -.155], [-.19, -.155], [-.21, -.13], [-.25, -.13], [-.25, -.08], [-.235, -.06], [-.235, .06], [-.25, .08]].map(([x, y]) => [px + x, py + y]);
+    add(g, solid(plate, at, .04, .008), standard({ color: 0xa79f8e, roughness: .56, metalness: .75, bumpMap: grain, bumpScale: .25, studio: .5 }), 0, 0, .17);
+    // the tail, seen from the side: level at the plug, then down past the board's edge
+    const x0 = px + .02, x1 = px + .17, side = [[py - .13, .185], [py - .2, .188], [py - .25, .175], [py - .29, .14], [py - .31, .09], [py - .33, .055], [py - .37, .045]];
+    const tail = new PlaneGeometry(1, 1, 1, side.length - 1), p = tail.attributes.position;
+    side.forEach(([y, z], i) => { p.setXYZ(i * 2, x0, y, z); p.setXYZ(i * 2 + 1, x1, y, z); }); tail.computeVertexNormals(); add(g, tail, amber);
+    const top = py - .34, low = top - .13, left = -3.43, right = -3.3;
+    add(g, solid([[x1, top], [x1, low], [right, low], [right, 1.98], [right - .07, 1.9], [right - .07, 1.62], [left - .07, 1.62], [left - .07, 1.94], [left, 2.02], [left, top]], at, .016, .003), amber, 0, 0, .035);
+    add(g, solid(box(-3.1, low + .035, -2.72, top - .035), at, .006, .001), pale, 0, 0, .05); add(g, solid(box(left + .03, 2.2, right - .03, 2.6), at, .006, .001), pale, 0, 0, .05); }
+  tag('powerCable');
+  // Volume flex, glued to the frame. The board lies over its gold pads and touches them with springs (J6101).
+  { const edge = -3.52, V = (x, y) => [edge + (480 - y) / 243 * .5, 3.4 - (x - 332) / 243];
+    const vol = standard({ color: 0x2c2f34, roughness: .5, metalness: .25 });
+    add(seat, solid([[126, 238], [173, 238], [178, 150], [240, 150], [248, 122], [470, 122], [488, 140], [490, 186], [690, 190], [706, 206], [706, 440], [690, 466], [606, 468], [596, 498], [462, 498], [430, 496], [424, 474], [236, 474], [226, 504], [84, 504], [82, 446], [430, 440], [654, 438], [656, 242], [450, 240], [440, 172], [278, 170], [276, 314], [126, 314]], V, .02, .004), vol, 0, 0, .2);
+    for (const [x0, y0, x1, y1] of [[136, 240, 178, 278], [224, 240, 270, 272], [224, 276, 270, 308]]) add(seat, solid(box(x0, y0, x1, y1), V, .008, .001), gold, 0, 0, .22);
+    for (const x of [150, 515]) { add(seat, solid(box(x - 52, 458, x + 52, 502), V, .03, .004), tin, 0, 0, .22); add(seat, new CylinderGeometry(.05, .05, .03, 20).rotateX(Math.PI / 2), black, ...V(x, 480), .255); }
+}
+
+  tag('volumeCable');
+  // SIM tray, sliding out at the lower edge
+  const tray = new Group(), P = [80, 8, 460, 592], sim = (x, y) => [(x - 268) / 245, (300 - y) / 245]; { const [a, b] = lower(714, 640); tray.position.set(a, b, .07); inside.add(tune('tray', tray)); }
+  const simArt = art(P, 1.5, c => { c.fillStyle = '#17191c'; c.fillRect(80, 8, 380, 584); });
+  add(tray, wrap(solid([[80, 40], [100, 16], [400, 16], [440, 40], [440, 60], [425, 80], [425, 240], [445, 262], [445, 470], [92, 470], [92, 262], [110, 240], [110, 80], [80, 60]], sim, .1, .012, [box(150, 92, 356, 168), box(150, 260, 356, 350)]), sim, P), standard({ map: simArt, roughness: .5, metalness: .15, bumpMap: grain, bumpScale: .5 }), 0, 0, 0);
+  const simPlate = art([105, 45, 408, 420], 3, c => { c.fillStyle = '#c3bcae'; c.fillRect(105, 45, 303, 375); c.save(); c.translate(256, 212); c.rotate(Math.PI); c.textAlign = 'center'; text(c, 'SIM1', 0, 20, 62, '#938c7f', 700); c.restore(); c.save(); c.translate(256, 378); c.rotate(Math.PI); c.textAlign = 'center'; text(c, 'Face To Screen', 0, 10, 32, '#857e72', 600); c.restore(); });
+  add(tray, wrap(solid([[112, 52], [400, 52], [400, 412], [142, 412], [112, 384]], sim, .012, .003, [box(148, 90, 358, 170), box(148, 258, 358, 352)]), sim, [105, 45, 408, 420]), standard({ map: simPlate, roughness: .42, metalness: .85, roughnessMap: brushed, studio: .5 }), 0, 0, .1);
+  add(tray, solid(box(78, 470, 448, 512), sim, .13, .02), black, 0, 0, -.015); add(tray, solid(box(68, 512, 456, 542), sim, .16, .05), standard({ color: 0xb3262c, roughness: .55 }), 0, 0, -.03);
+  add(tray, slab(1.98, .2, .09, .22, .06, 5), physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }), 0, (300 - 566) / 245, .16);
+
+  tag('simTray');
+  // ---- plastic cover with antennas and NFC coil
+  const C = [125, 110, 895, 640];
+  const fasteners = [[156,173],[432,184],[736,147],[863,193],[177,320],
+    [340,356,jade],[587,259,jade],[865,371],[164,605],[458,607],[831,613]];
+  const plastic = art(C, 2, c => {
+    c.fillStyle = '#23262d'; c.fillRect(125, 110, 770, 530);
+    const pad = '#b9b2a4', shape = p => { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
+    c.fillStyle = pad; shape([[358, 138], [480, 140], [480, 232], [456, 232], [450, 208], [392, 204], [386, 230], [386, 330], [368, 338], [368, 405], [358, 405]]); shape([[795, 140], [842, 140], [866, 172], [866, 222], [852, 236], [852, 282], [842, 282], [842, 230], [830, 226], [838, 372], [782, 372], [782, 232], [795, 228]]); shape([[788, 382], [866, 382], [866, 396], [852, 402], [852, 538], [788, 538], [788, 510], [820, 510], [820, 420], [836, 414], [836, 402], [788, 398]]);
+    // NFC carrier and pressed recesses from user2/14 and h2725388.
+    const bevel = (x,y,w,h,r,fill,edge) => {
+      c.beginPath(); c.roundRect(x,y,w,h,r); c.fillStyle=fill; c.fill();
+      c.lineWidth=2; c.strokeStyle=edge; c.stroke();
+    };
+    bevel(490,146,262,477,15,'#191c22','#0e0f12');
+    bevel(526,221,176,369,[8,8,50,24],'#0b0d11','#34373d');
+    bevel(530,245,168,340,[6,6,46,22],'#292d34','#3f434b');
+    bevel(598,250,61,24,3,'#1a1d23','#353a42');
+    bevel(602,247,53,21,3,'#272b31','#16181b');
+    for (const [x,y] of [[564,324],[665,324],[614,356],[564,424],[665,424],[652,474],
+      [614,490],[564,524],[665,524],[692,356],[692,422],[692,490],[570,559],[609,559],[648,557]]) {
+      bevel(x-5,y-5,10,11,5,'#101217','#3b3f45');
+      c.fillStyle='#25282d'; c.fillRect(x-3,y,6,4);
+    }
+    for(let i=0;i<4;i++) bevel(371,503+i*15,97,6,2,'#1f2227','#292c31');
+    text(c,'DM F0595 DG A 2021 10',513,208,17.5,'#e9ecef',500);
+    text(c,'K11A0X5',582,382,13,'#a9b0ba',600); text(c,'1105',582,398,13,'#a9b0ba',600);
+    qr(c,580,412,56,17,'#9aa1ab');
+    for (const [x,y] of fasteners) bevel(x-18,y-18,36,36,18,'#0c0d10','#595a5b');
+    for (const [x,y] of [[176,451],[271,608],[394,150],[821,154],[721,597],[796,350]])
+      bevel(x-6,y-6,12,12,6,'#0d0f12','#383a3d');
+    c.fillStyle = '#aeb1b5'; for (const [x, y] of [[465, 368], [445, 441], [395, 484], [434, 540], [384, 580], [766, 358], [766, 414], [766, 470], [766, 526], [832, 578]]) c.fillRect(x - 6, y - 7, 12, 14);
+    c.fillStyle = '#9c9c98'; shape([[178, 578], [226, 576], [232, 584], [262, 584], [268, 562], [350, 562], [350, 622], [240, 618], [178, 606]]);
+    c.strokeStyle = '#1b1d22'; c.lineWidth = 2; c.beginPath(); c.moveTo(353, 230); c.lineTo(353, 620); c.stroke();
+  });
+  const holes = [
+    [[199,181],[351,181],[351,338],[293,338],[293,423],[272,445],[208,445],[208,436],
+      [181,436],[181,347],[189,347],[189,332],[199,332]],
+    [[218,459],[326,459],[326,478],[339,478],[339,549],[322,549],[322,569],[220,569],
+      [220,548],[205,548],[205,478],[218,478]]
+  ];
+  add(cover, wrap(solid([[150, 140], [360, 138], [450, 118], [552, 118], [552, 146], [700, 146], [716, 128], [800, 134], [858, 142], [888, 190], [888, 600], [862, 628], [460, 628], [366, 622], [150, 622], [136, 600], [136, 180]], lid, .12, .015, holes), lid, C), standard({ map: plastic, roughness: .56, metalness: .15, bumpMap: grain, bumpScale: .6 }), 0, 0, 0);
+  tag('cover');
+  // Metal microphone contact and the flash carrier with its separate sensor.
+  add(cover,solid([[294,350],[312,346],[344,350],[344,418],[294,418]],lid,.055,.009),steel,0,0,.116);
+  add(cover,new CylinderGeometry(.06,.06,.022,16).rotateX(Math.PI/2),gold,...optics.mic,.174);
+  add(cover,new CylinderGeometry(.035,.035,.025,16).rotateX(Math.PI/2),black,...optics.mic,.177);
+  add(cover,solid(box(388,205,444,320),lid,.045,.011),steel,0,0,.12);
+  add(cover,solid(box(396,213,436,273),lid,.024,.006),tin,0,0,.165);
+  add(cover,solid(box(398,277,434,311),lid,.035,.006),black,0,0,.165);
+  for (let i=0;i<4;i++) for(const y of [279,304])
+    add(cover,solid(box(402+8*i,y,406+8*i,y+7),lid,.01,0),gold,0,0,.2);
+  add(cover,solid(box(408,287,424,302),lid,.012,.002),copper,0,0,.2);
+  add(cover,new CircleGeometry(.12,24),new MeshBasicMaterial({color:0xf5c873}),...optics.flash,.192);
+  tag('flash');
+  screws(cover,fasteners,lid,.15,.102);
+
+  // Reverse of the antenna cover. The flash and microphone share a flex,
+  // disconnected from the socket beside the bottom camera in the open view.
+  const underCap = (points,material,z,depth) =>
+    add(cover,solid(points,lid,depth,.003),material,0,0,z);
+  underCap(box(351,151,857,613),black,-.015,.014);
+  for(let i=0;i<6;i++)
+    underCap(box(478,268+i*51,692,291+i*51),steel,-.028,.014);
+  underCap([[365,211],[449,211],[449,318],[393,318],[393,422],[351,422],
+    [351,400],[370,400],[370,266],[365,266]],shell,-.048,.031);
+  underCap([[303,376],[377,376],[377,403],[349,403],[349,428],[303,428]],black,-.05,.036);
+  underCap([[355,403],[393,403],[393,481],[378,493],[378,552],[349,552],
+    [349,478],[355,471]],shell,-.041,.024);
+  underCap(box(350,502,373,557),steel,-.074,.033);
+  for(let i=0;i<9;i++) underCap(box(354,506+5*i,369,508+5*i),gold,-.081,.008);
+
+
+  tag('cover');
+  // ---- loudspeaker module
+  const hinge = new Group(), woofer = new Group(), cy = speak(452,424)[1];
+  woofer.position.y = -cy;
+  hinge.add(tune('speaker', woofer));
+  const M = [118, 325, 795, 520];
+  const speaker = art(M, 2, c => {
+    c.fillStyle = '#1b1d21'; c.fillRect(118, 325, 677, 195); c.fillStyle = '#8f8e88'; c.beginPath(); [[196, 336], [440, 334], [440, 374], [360, 380], [360, 464], [326, 474], [192, 472]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
+    c.fillStyle = '#b9b2a4'; c.beginPath(); [[138, 450], [168, 452], [174, 478], [350, 482], [356, 498], [350, 512], [176, 510], [150, 500], [140, 480]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
+    for(const [x,y,r] of [[136,358,17],[428,350,17],[738,350,17],[148,490,17],[342,502,17],[738,498,17],[550,455,14],[732,394,7],[730,434,11]]) {
+      c.fillStyle='#101115'; c.beginPath(); c.arc(x,y,r,0,7); c.fill();
+      c.strokeStyle='#46474c'; c.lineWidth=2; c.stroke();
+    }
+    c.fillStyle = '#e4e6e8'; c.beginPath(); c.roundRect(586, 360, 112, 54, 4); c.fill(); qr(c, 592, 368, 38, 17, '#15171b'); qr(c, 496, 364, 38, 13, '#7d828b'); text(c, 'AAC 2108', 468, 424, 12, '#a2a4aa', 500);
+    text(c,'IMEI1',638,378,10,'#212226'); text(c,'•••••••',638,391,9,'#212226'); text(c,'•••••••',638,403,9,'#212226');
+  });
+  add(woofer, wrap(solid([[124, 336], [440, 330], [750, 330], [772, 350], [780, 420], [772, 500], [740, 512], [150, 512], [128, 480]], speak, .3, .03), speak, M), standard({ map: speaker, roughness: .5, metalness: .15, bumpMap: grain, bumpScale: .6 }), 0, 0, -.05);
+  add(woofer, wrap(solid([[226, 312], [376, 312], [370, 316], [360, 440], [330, 470], [215, 468], [192, 440], [192, 350]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, 0, .26);
+  // The graphite tail is soft: it folds at the edge of the module and keeps pointing up when that turns over.
+  const flap = new Group(), seam = speak(226, 314)[1]; flap.position.set(0, seam, .27); woofer.add(flap);
+  add(flap, wrap(solid([[242, 190], [404, 190], [404, 300], [376, 314], [226, 314]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, -seam, -.01);
+  screws(woofer,[[136,358,nickel],[428,350,nickel],[738,350,nickel],[148,490],
+    [342,502],[550,455,nickel],[738,498,nickel]],speak,.27);
+  const underSpeaker = (points,material,z,depth) =>
+    add(woofer,solid(points,speak,depth,.003),material,0,0,z);
+  underSpeaker([[131,347],[746,341],[768,362],[769,490],[741,504],[155,504],[137,481]],black,-.066,.015);
+  underSpeaker([[171,349],[379,349],[394,374],[408,374],[408,461],[359,461],
+    [333,489],[187,489],[172,467]],tin,-.089,.024);
+  underSpeaker(box(701,369,738,471),steel,-.086,.02);
+  for(const y of [406,428]) underSpeaker(box(406,y,433,y+17),gold,-.1,.035);
+
+
+  // On the turned-over module the metal can sits on the left and a
+  // narrow acoustic gasket borders the right-hand screw bosses.
+  underSpeaker(box(177,355,332,480),steel,-.098,.011);
+  underSpeaker(box(250,350,319,376),tin,-.104,.009);
+  underSpeaker(box(446,366,689,482),shell,-.08,.016);
+  underSpeaker(box(703,374,737,466),tin,-.095,.011);
+  for(const [x,y] of [[146,358],[428,350],[738,350],[148,490],[342,497],[738,489],[550,455]]) {
+    add(woofer,new CylinderGeometry(.139,.139,.041,16).rotateX(Math.PI/2),steel,...speak(x,y),-.088);
+    add(woofer,new CylinderGeometry(.089,.089,.042,16).rotateX(Math.PI/2),black,...speak(x,y),-.093);
+  }
+  const mark = add(woofer,new PlaneGeometry(.64,.24),standard({map:canvasTexture(128,48,c=>{
+    c.fillStyle='#202229'; c.fillRect(0,0,128,48);
+    text(c,'h K8',23,39,40,'#cdcaba',600);
+  })}),...speak(613,378),-.084);
+  mark.rotation.set(Math.PI,0,Math.PI);
+
+  // Reuse one mesh throughout the motion. Its centreline is expressed
+  // in board coordinates, even when the cover fans out less on mobile.
+  const [wireX,wireY] = speak(755,343);
+  const start = new Vector3(...jack,.19), end = new Vector3();
+  const route = new CatmullRomCurve3([start,new Vector3(3.2,3.52,.19),
+    new Vector3(),new Vector3(),new Vector3(),new Vector3(),end]);
+  const segments = 48, sides = 6, cableMesh = new PlaneGeometry(1,1,sides,segments);
+  const wire = add(inside,cableMesh,standard({color:0x191c22,roughness:.42}));
+  wire.frustumCulled = false;
+  const pos = cableMesh.attributes.position, norms = cableMesh.attributes.normal;
+  const center = new Vector3(), tangent = new Vector3(), radial = new Vector3();
+  const u = new Vector3(), v = new Vector3();
+  let previousX, previousK;
+  function poseSpeaker(k) {
+    const dx = inside.position.x-cover.position.x;
+    if(previousK===k && previousX===dx) return;
+    previousX=dx; previousK=k;
+    hinge.rotation.x = Math.PI*k;
+    // It ends a little above the lower edge of the frame, where it is screwed in.
+    hinge.position.set(0,cy+.45*k,.16+1.42*Math.sin(Math.PI*k)+.47*k);
+    flap.rotation.x = -Math.PI*k;
+    hinge.updateMatrix();
+    end.set(wireX,wireY-cy,0).applyMatrix4(hinge.matrix);
+    end.x+=dx;
+    end.y+=cover.position.y-inside.position.y;
+    end.z+=(inside.position.z-cover.position.z)/inside.scale.z;
+    const p=route.points, bow=k*(2.15-.17*dx);
+    p[2].set(3.5+.24*dx,3.0,.19+.24*(end.z-.19));
+    p[3].set(3.57+.72*dx+bow,.5*(end.y+3),.19+.76*(end.z-.19));
+    p[4].set(end.x+.31+bow,end.y+.8-.89*k,end.z);
+    p[5].set(end.x+.22+.46*bow,end.y+.19-.49*k,end.z);
+    for(let i=0;i<=segments;i++) {
+      route.getPoint(i/segments,center);
+      route.getTangent(i/segments,tangent);
+      u.set(tangent.y,-tangent.x,0).normalize();
+      v.crossVectors(u,tangent);
+      for(let j=0;j<=sides;j++) {
+        const a=2*Math.PI*j/sides, index=i*(sides+1)+j;
+        radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a));
+        norms.setXYZ(index,radial.x,radial.y,radial.z);
+        radial.multiplyScalar(.032).add(center);
+        pos.setXYZ(index,radial.x,radial.y,radial.z);
+      }
+    }
+    pos.needsUpdate = norms.needsUpdate = true;
+  }
+  poseSpeaker(0);
+
+  tag('speaker'); reader.userData.part = 'displayCable'; hinge.userData.part = 'speaker';
+  batchHardware(inside, [steel,tin,gold,black,shell,barrel,lensGlass,copper], tray);
+  batchHardware(reader,[steel,tin,gold,black,shell]);
+  inside.add(reader);
+  batchHardware(cover, [steel,tin,black,gold,copper,shell]);
+  batchHardware(woofer,[steel,tin,black,gold,shell]);
+  cover.add(hinge);
+  batchHardware(seat, [steel,tin,black,gold]);
+  const at = (map, x, y, z) => [...map(x, y), z];
+  // A single component, at its real size, lying at the origin.
+  const component = ref => {
+    const row = [...rearFace, ...displayFace, ...antenna].find(r => r[0] === ref), g = new Group(); if (!row) return null;
+    const [, u, v, w, h] = row, front = rearFace.includes(row), turned = front ? 0 : 1, marks = (front ? bottomMarks : topMarks).filter(m => Math.abs(m[0] - u) < w / 2 + 1 && Math.abs(m[1] - v) < h / 2 + 1).map(m => [m[0] - u, m[1] - v, m[2], m[3]]);
+    populate(g, [[ref, 0, 0, w, h, 0]], (x, y) => [(turned ? -x : x) * pitch, -y * pitch], 1, 0, [], marks); return g;
+  };
+  const place = ref => { const row = [...rearFace, ...displayFace].find(r => r[0] === ref); if (!row) return null; const front = rearFace.includes(row), [x, y] = (front ? rear : displaySide)(row[1], row[2]); return { x, y, w: row[3] * pitch, h: row[4] * pitch, turn: (front ? -1 : 1) * row[5] * Math.PI / 180, side: front ? 1 : -1 }; };
+  const hit = (x, y, side) => { let best = null, size = 1e9; for (const [ref] of side > 0 ? rearFace : displayFace) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } } return best; };
+  return { tray, poseSpeaker, component, place, hit, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
+}
+
+// The aluminium tray under everything: graphite in the battery bay, thermal pad behind the processor.
+// The display from behind: graphite sheet, black edge, driver ribbon and its metal plate.
+export function buildPanel(front, { canvasTexture, standard, physical, add }) {
+  const X = [306, 14, 578, 588], at = (x, y) => [(x - 442) / 37.6, (301 - y) / 36.3];
+  const map = canvasTexture(1088, 2296, c => {
+    c.scale(4, 4); c.translate(-306, -14); c.fillStyle = '#17181b'; c.fillRect(306, 14, 272, 574);
+    c.fillStyle = '#6a6a68'; c.beginPath(); c.moveTo(328, 38); c.lineTo(552, 38); c.lineTo(552, 446); c.lineTo(500, 450); c.lineTo(468, 470); c.lineTo(392, 462); c.lineTo(384, 440); c.lineTo(328, 440); c.closePath(); c.fill();
+    let q = 9; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5200; i++) { const v = 84 + rnd() * 44 | 0; c.fillStyle = `rgba(${v},${v},${v - 2},.35)`; c.fillRect(328 + rnd() * 224, 38 + rnd() * 402, 1.4, 1.4); }
+    c.strokeStyle = '#77777533'; c.lineWidth = 1; c.beginPath(); c.moveTo(432, 90); c.lineTo(429, 352); c.quadraticCurveTo(448, 420, 468, 384); c.stroke();
+    c.fillStyle = '#c98a2e'; c.beginPath(); [[322, 458], [332, 446], [384, 444], [392, 466], [470, 474], [498, 450], [552, 446], [556, 500], [562, 530], [574, 530], [574, 560], [548, 562], [540, 572], [322, 570]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
+    c.strokeStyle = '#a96d1c'; c.lineWidth = .8; for (let i = 0; i < 34; i++) { c.beginPath(); c.moveTo(326 + i * 6.6, 470); c.lineTo(330 + i * 6.4, 566); c.stroke(); }
+    for (let i = 0; i < 60; i++) { c.fillStyle = ['#2a2118', '#d9c9a4', '#6b4a1c'][i % 3]; c.fillRect((i % 2 ? 336 : 528) + rnd() * 30, 466 + rnd() * 90, 2 + rnd() * 3, 1.5 + rnd() * 2); }
+    c.fillStyle = '#f2d9ae'; c.font = '600 6px system-ui'; c.fillText('HW 2012.1.01', 482, 494); c.fillText('REV1', 512, 486);
+  });
+  const q = (cx, cy, a) => Array.from({ length: 8 }, (_, i) => [cx + Math.cos(a + i / 7 * Math.PI / 2) * 34, cy + Math.sin(a + i / 7 * Math.PI / 2) * 34]);
+  const g = solid([...q(544, 48, -Math.PI / 2), ...q(544, 554, 0), ...q(340, 554, Math.PI / 2), ...q(340, 48, Math.PI)], at, .012, 0); wrap(g, at, X);
+  const back = new Group(); back.rotation.y = Math.PI; back.position.z = .2; front.add(back);
+  add(back, g, standard({ map, roughness: .62, metalness: .2, studio: .5 }));
+  const plate = standard({ color: 0xc4c0b6, roughness: .5, metalness: .95, studio: .5 });
+  add(back, solid([[334, 502], [410, 500], [412, 489], [434, 489], [434, 502], [524, 502], [524, 556], [506, 584], [334, 584]], at, .03, .006), plate, 0, 0, .012);
+  for (const [x, y] of [[478, 538], [380, 566]]) add(back, solid([[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], at, .006, .001), standard({ color: 0x3b3a37, roughness: .6 }), 0, 0, .042);
+  add(back, solid([[507, 453], [540, 453], [540, 478], [507, 478]], at, .04, .008), standard({ color: 0x9a5d2b, roughness: .4, metalness: .4 }), 0, 0, .012);
+  add(back, solid([[536, 514], [560, 514], [560, 540], [536, 540]], at, .04, .008), standard({ color: 0x1a1b1e, roughness: .5 }), 0, 0, .012);
+}
+
+// The aluminium frame, seen from the back (T) and from the display side (F).
+export function buildTray(frame, { canvasTexture, standard, physical, add }) {
+  let q = 77; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  const T = (x, y) => [(x - 143) / 34.3, 8.185 - (y - 11) / 35.4], F = (x, y) => [(x - 151) / 34.8, 8.185 - (y - 10) / 35.3];
+  const trace = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); };
+  const speckle = (c, p, base = '#a89f93') => { c.save(); trace(c, p); c.clip(); const xs = p.map(v => v[0]), ys = p.map(v => v[1]), l = Math.min(...xs), t = Math.min(...ys), w = Math.max(...xs) - l, h = Math.max(...ys) - t; c.fillStyle = base; c.fillRect(l, t, w, h); for (let i = 0; i < w * h * 1.6; i++) { c.fillStyle = i % 2 ? '#d8d0c455' : '#5e574e55'; c.fillRect(l + rnd() * w, t + rnd() * h, .7, .7); } c.restore(); };
+  const disc = (x, y, m) => { const n = 28; return Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * Math.PI * 2) * m, y + Math.sin(i / n * Math.PI * 2) * m]); };
+  const soft = (x0, y0, x1, y1, e = 4) => [[x0 + e, y0], [x1 - e, y0], [x1, y0 + e], [x1, y1 - e], [x1 - e, y1], [x0 + e, y1], [x0, y1 - e], [x0, y0 + e]];
+  const inner = new Group(); inner.rotation.y = Math.PI; frame.add(inner);
+
+  // round the corners of an outline
+  const ease = (p, k = .32) => p.flatMap(([x, y], i) => { const a = p.at(i - 1), b = p[(i + 1) % p.length], la = Math.hypot(a[0] - x, a[1] - y), lb = Math.hypot(b[0] - x, b[1] - y), d = Math.min(la * k, lb * k, 5), A = [x + (a[0] - x) / la * d, y + (a[1] - y) / la * d], B = [x + (b[0] - x) / lb * d, y + (b[1] - y) / lb * d]; return [0, .33, .67, 1].map(t => [0, 1].map(n => (1 - t) ** 2 * A[n] + 2 * t * (1 - t) * [x, y][n] + t * t * B[n])); });
+  const oled = (x,y) => [(x-276)/62.5, 8.185-(y-58)/62.5];
+  const arc = (cx, cy, m, a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + Math.cos(t) * m, cy + Math.sin(t) * m]; });
+  const tongue = [[118,191],[160,191],[183,350],...arc(163,367,20,-.11,Math.PI-.13)];
+  const map = canvasTexture(262 * 5, 579 * 5, c => {
+    c.scale(5, 5); c.translate(-12, -11); c.fillStyle = '#b3b5b9'; c.fillRect(12, 11, 262, 579);
+    for (let i = 0; i < 9000; i++) { c.fillStyle = i % 2 ? '#ffffff14' : '#00000012'; c.fillRect(12 + rnd() * 262, 11 + rnd() * 579, 1.6, .7); }
+    c.fillStyle = '#1b1c1f'; c.fillRect(12, 11, 262, 20); c.fillRect(12, 11, 15, 579); c.fillRect(260, 11, 14, 579); c.fillRect(12, 574, 262, 16);
+    for (let i = 0; i < 46; i++) { c.fillStyle = i % 3 ? '#3a3c40' : '#c79a45'; c.fillRect(i % 2 ? 19 : 262, 30 + rnd() * 530, 5, 4 + rnd() * 9); }
+    // milled pockets and ribs: a light edge and its shadow
+    const mill = (p, w = 2.4) => { c.lineJoin = 'round'; c.lineWidth = w + 1.6; c.strokeStyle = '#6f727899'; c.save(); c.translate(.9, 1.2); trace(c, p); c.stroke(); c.restore(); c.lineWidth = w; c.strokeStyle = '#dfe1e4'; trace(c, p); c.stroke(); };
+    mill(tongue,2);
+    c.fillStyle = '#c3c5cb'; trace(c, [[76, 190], [112, 190], [114, 380], [164, 432], [206, 476], [166, 496], [76, 404]]); c.fill(); mill([[76, 190], [112, 190], [114, 380], [206, 476], [166, 496], [76, 404]], 1.2);
+    c.fillStyle = '#cfd1d6'; trace(c, [[150, 115], [176, 115], [196, 146], [196, 181], [110, 181], [110, 115]]); c.fill();
+    mill(soft(40, 98, 82, 124), 1.4); mill(soft(40, 126, 84, 167), 1.4); mill(soft(232, 67, 246, 92), 1); mill(soft(224, 98, 246, 118), 1);
+    speckle(c, soft(47, 102, 74, 121, 2), '#c3beb0'); speckle(c, [[90, 112], [97, 112], [97, 181], [90, 181]]); speckle(c, [[110, 107], [204, 106], [205, 163], [246, 163], [240, 179], [197, 179], [197, 146], [177, 115], [110, 114]]); speckle(c, soft(81, 220, 110, 246, 1), '#c9c4b2'); speckle(c, soft(145, 504, 171, 526, 2), '#8c867d'); speckle(c, soft(191, 503, 220, 530, 1), '#b3ab9d'); speckle(c, soft(242, 512, 252, 550, 1), '#aaa294'); speckle(c, soft(42, 565, 92, 574, 1), '#8a8171');
+    // Bare copper under the shield, with the textured silver contact strip crossing it.
+    c.fillStyle='#985838'; trace(c,ease([[107,99],[145,94],[160,181],[117,181]])); c.fill();
+    const foil=c.createLinearGradient(108,106,160,180);
+    foil.addColorStop(0,'#e4ae90'); foil.addColorStop(.55,'#bd7959'); foil.addColorStop(1,'#da9977');
+    c.fillStyle=foil; trace(c,ease([[108,100],[144,95],[159,180],[118,180]])); c.fill();
+    speckle(c,[[109,102],[201,102],[201,117],[185,117],[177,110],[109,110]],'#a89f93');
+    // Lower reliefs, woven contact pads and latch slots.
+    for (const b of [[94,494,237,501],[160,507,208,545],[199,541,234,572],[56,514,92,553]]) mill(soft(...b),1);
+    c.fillStyle='#15171b'; trace(c,soft(91,509,112,530,8)); c.fill();
+    speckle(c,soft(94,510,109,528,6),'#827566');
+    for (const [x,y] of [[24,341],[24,361],[24,382],[24,404],[26,443],[26,474]]) {
+      c.fillStyle='#08090b'; c.beginPath(); c.roundRect(x,y,6,13,2); c.fill();
+    }
+    // code label
+    c.fillStyle = '#f0f1f2'; trace(c, soft(211, 126, 246, 159, 2)); c.fill(); c.fillStyle = '#16181b'; for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) { const f = (a, b) => a >= 0 && a < 7 && b >= 0 && b < 7 && (a % 6 === 0 || b % 6 === 0 || (a > 1 && a < 5 && b > 1 && b < 5)), z = (i < 8 && j < 8) || (i > 12 && j < 8) || (i < 8 && j > 12); if (f(i, j) || f(20 - i, j) || f(i, 20 - j) || (!z && rnd() > .5)) c.fillRect(217 + i * 1.1, 131 + j * 1.1, 1.12, 1.12); }
+    c.fillStyle = '#e9ebee'; c.font = '600 7px system-ui'; c.globalAlpha = .55; c.fillText('K11A  MW2 M4', 101, 88); c.globalAlpha = 1;
+    for (const [x, y] of [[34, 45], [213, 34], [253, 48], [165, 70], [207, 65], [92, 103], [128, 179], [244, 181], [134, 508], [28, 511], [256, 508], [102, 565], [250, 565], [253, 105]]) { c.fillStyle = '#d5d7da'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.strokeStyle = '#7d8085'; c.lineWidth = .8; c.stroke(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(x, y, 2.3, 0, 7); c.fill(); }
+    c.fillStyle = '#121316'; trace(c, soft(163, 24, 198, 60)); c.fill(); trace(c, soft(187, 532, 233, 571)); c.fill(); trace(c, soft(126, 562, 178, 582)); c.fill(); for (const [x, y] of [[101, 42], [101, 55], [34, 154], [34, 166], [236, 36], [254, 92], [254, 113], [254, 160], [24, 545]]) { c.fillStyle = '#c4902f'; c.fillRect(x, y, 8, 7); }
+  });
+  const plate = solid(soft(14, 13, 272, 588, 26), T, .07, .01, [disc(142, 43, 6.4), disc(221, 89, 8.6), soft(51,454,93,485,4), soft(197,443,245,468,3), soft(207,486,254,497,3), soft(41,510,60,550,4), soft(221,506,233,532,3)]);
+  add(inner, wrap(plate, T, [12, 11, 274, 590]), standard({ map, roughness: .5, metalness: .62, studio: .4 }), 0, 0, -.19);
+  const graphite = physical({ color: 0x0c0d10, roughness: .34, metalness: .4, clearcoat: .8, clearcoatRoughness: .1, studio: .16 }), metal = standard({ color: 0xb9bbc0, roughness: .45, metalness: .85, studio: .5 }), dark = standard({ color: 0x15161a, roughness: .55, metalness: .1 }), copper = standard({ color: 0xc98a62, roughness: .42, metalness: 1, studio: .5 });
+  for (const p of [tongue, [[142, 419], [165, 441], [142, 463], [119, 441]]]) add(inner, solid(p, T, .008, .001), graphite, 0, 0, -.118);
+  // raised walls around the battery and the boards, and the pocket of the main camera
+  const wall = (x0, y0, x1, y1, h = .16, m = metal) => add(inner, solid([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T, h, .015), m, 0, 0, -.13);
+  wall(27, 184, 256, 188); wall(27, 496, 258, 500); wall(26, 188, 29.5, 496); wall(254, 188, 257.5, 496); wall(120, 24, 124, 58, .1); wall(158, 24, 161, 62, .1); wall(124, 57, 206, 60, .1);
+  wall(50, 48, 98, 52.5, .14, dark); wall(50, 91, 98, 95.5, .14, dark); wall(50, 48, 54.5, 95, .14, dark); wall(94, 48, 98.5, 95, .14, dark); add(inner, solid(soft(56, 55, 93, 89, 2), T, .03, .006), copper, 0, 0, -.12);
+
+  // OLED tails protrude through milled openings. Use a single drawing in the
+  // assembly photo's coordinates so traces stay registered to the cutouts.
+  const area = [80,810,522,1024];
+  const tails = canvasTexture(1326,642,c=>{
+    c.scale(3,3); c.translate(-80,-810);
+    c.fillStyle='#ab4907'; c.fillRect(80,810,442,214);
+    c.fillStyle='#d3760e'; c.fillRect(90,838,63,167); c.fillRect(482,943,31,74);
+    c.lineWidth=1;
+    const line = (path,color) => {
+      c.strokeStyle=color; c.beginPath();
+      path.forEach(([x,y],i)=>i ? c.lineTo(x,y) : c.moveTo(x,y)); c.stroke();
+    };
+    for(let i=0;i<24;i++){
+      const x=386+i*2.55;
+      line([[x,829],[x,845],[x+(i-12)*.32,852],[x+(i-12)*.32,869]],'#76330a');
+      c.fillStyle='#ffce77'; c.fillRect(x,827,1.23,19);
+    }
+    c.fillStyle='#261c19';
+    for (const b of [[375,826,8,32],[380,822,72,6],[450,826,8,32],[389,896,19,9],[480,944,12,76]])
+      c.fillRect(...b);
+    for(let i=0;i<10;i++){
+      line([[388,907+i*1.3],[417,907+i*1.3],[428,916+i*1.3],[460,916+i*1.3]],'#612f15');
+      line([[493,959+i*5],[504,953+i*5],[514,953+i*5]],'#f4af48');
+    }
+    for(const [x,y] of [[103,841],[87,940]]) {
+      for(let i=0;i<7;i++) {
+        line([[x+i*4,y],[x+i*4,y+14],[x+10+i*4,y+24],[x+10+i*4,y+57]],'#f4af48');
+      }
+      for(const [dx,dy,w,h,cols,rows] of [[6,8,10,4,2,2],[3,21,5,3,4,3],[11,36,10,8,2,2],[27,26,5,3,5,3]]) {
+        for(let a=0;a<cols;a++) for(let b=0;b<rows;b++) {
+          const l=x+dx+a*(w+3), t=y+dy+b*(h+2);
+          c.fillStyle='#b6aa86'; c.fillRect(l,t,w,h);
+          c.fillStyle='#282429'; c.fillRect(l+1,t,w-2,h);
+        }
+      }
+    }
+    // Close-up 9: the black stiffener, white alignment marks and fine gold pins.
+    c.fillStyle='#17161b'; c.fillRect(498,951,15,62);
+    for(let i=0;i<20;i++) for(const x of [499,509]){
+      c.fillStyle='#e6c38a'; c.fillRect(x,958+i*2.56,3.4,1.25);
+    }
+    c.fillStyle='#f4ebde'; c.font='bold 5px monospace'; c.fillText('18',431,864);
+    c.fillText('40',481,970); c.fillText('39',481,1000);
+    c.fillStyle='#2a201a';
+    for (const x of [398,432]) {c.beginPath(); c.arc(x,856,2.5,0,7); c.fill();}
+  });
+  const filmMat=standard({map:tails,roughness:.43,metalness:.32,studio:.35});
+  const tail = (points,z=-.106) => add(inner,wrap(solid(points,oled,.024,.004),oled,area),filmMat,0,0,z);
+  tail([[101,845],[107,839],[143,839],[151,846],[151,856],[179,856],[186,863],[186,899],[181,904],[102,904]]);
+  tail(soft(369,819,466,868,6));
+  tail(soft(388,896,481,921));
+  tail([[87,936],[117,936],[128,945],[128,966],[114,980],[114,1009],[104,1016],[87,1016]]);
+  tail([[416,930],[438,930],[449,954],[491,954],[491,1010],[457,1010],[457,982],[416,982]]);
+  // Fold the free end inward from the frame edge. Register the pad grid
+  // to the SIM flex socket, keeping the stiffener on the outer face.
+  const tip = (x,y) => [oledSocket[0]+(505.5-x)/62.5,oledSocket[1]+(982.5-y)/62.5];
+  const tongueEnd = [[484,952],[493,952],[493,948],[515,948],
+    [515,1017],[493,1017],[493,1012],[484,1012]];
+  const plugFilm = solid(tongueEnd,tip,.024,.004);
+  add(inner,wrap(plugFilm,tip,area),filmMat,0,0,.068);
+  add(inner,solid(box(488,961,491,1010),oled,.194,.006),dark,0,0,-.104);
+  for(const x of [497,512]) add(inner,solid(box(x,952,x+2,1013),tip,.014,.002),metal,0,0,.092);
+  batchHardware(inner,[filmMat,metal,dark,graphite]);
+
+  // the side under the display
+  const film = canvasTexture(780, 260, c => { c.scale(5, 5); c.translate(-82, -500); c.fillStyle = '#e8b400'; c.fillRect(82, 500, 156, 52); c.fillStyle = '#f7efcf'; for (const [x, n] of [[90, 1], [100, 2], [112, 1], [126, 1], [141, 4], [161, 4], [178, 1], [192, 1], [205, 4], [216, 4], [227, 4]]) for (let i = 0; i < n; i++) { c.beginPath(); c.arc(x, 512 + i * 8, 2, 0, 7); c.fill(); } });
+  const flat = (p, m, z = .207) => add(frame, solid(p, F, .008, .001), m, 0, 0, z);
+  flat([...arc(54, 52, 29, Math.PI, Math.PI * 1.5), ...arc(248, 52, 29, -Math.PI / 2, 0), [277, 188], [256, 188], [256, 39], [196, 39], [190, 58], [50, 58], [50, 252], [25, 252]], copper); flat([[196, 41], [251, 41], [251, 399], [52, 399], [52, 98], [80, 96], [82, 62], [190, 62]], graphite, .209);
+  add(frame, wrap(solid([[82, 505], [110, 505], [112, 513], [126, 513], [126, 505], [174, 505], [174, 528], [196, 528], [196, 505], [236, 505], [236, 540], [126, 540], [126, 530], [90, 530]], F, .008, .001), F, [82, 500, 238, 552]), standard({ map: film, roughness: .45, metalness: .3 }), 0, 0, .209);
+  flat([[60, 545], [90, 545], [90, 558], [216, 558], [216, 545], [242, 545], [262, 570], [262, 580], [50, 580]], graphite, .209); add(frame, new TorusGeometry(.33, .07, 10, 40), metal, ...F(151, 33), .21);
+}
+
+// MobileSentrix 107182200684, view 4 at half scale, cropped to 620 x 1250.
+// Work looking into the cover. Its local X is reversed relative to the board.
+export function buildLiner(back, { canvasTexture, standard, add, grain }) {
+  const liner = new Group();
+  liner.rotation.y = Math.PI;
+  liner.position.z = -.011;
+  liner.visible = false;
+  back.add(liner);
+  const xy = (x,y) => [(x-309)/75, (625-y)/75];
+  const arc = (x,y,r,a,b,n=8) => Array.from({length:n+1}, (_,i) => {
+    const t = Math.PI * (a+(b-a)*i/n);
+    return [x+r*Math.cos(t), y+r*Math.sin(t)];
+  });
+  const rect = (x,y,X,Y,r) => [
+    ...arc(x+r,y+r,r,1,1.5), ...arc(X-r,y+r,r,1.5,2),
+    ...arc(X-r,Y-r,r,0,.5), ...arc(x+r,Y-r,r,.5,1)
+  ];
+  const cut = (x,y,r=11.5) => arc(x,y,r,0,1.9,19);
+  const put = (shape, mat, z, depth, holes=[], bevel=.002) =>
+    add(liner,solid(shape,xy,depth,bevel,holes),mat,0,0,z);
+  const rubber = standard({color:0x151b20,roughness:.75,studio:.2});
+  const rib = standard({color:0x101418,roughness:.56,studio:.32});
+  const seal = standard({color:0xb0c6cd,roughness:.52,metalness:.24});
+  const paint = canvasTexture(620,1250,c => {
+    c.fillStyle='#293335'; c.fillRect(0,0,620,1250);
+    c.strokeStyle='#11171b'; c.lineWidth=9;
+    c.beginPath(); c.roundRect(48,35,522,1180,39); c.stroke();
+    // Two lines of pale dot-matrix printing beside the foam.
+    c.save(); c.translate(455,550); c.rotate(Math.PI/2);
+    c.font='500 24px monospace'; c.fillStyle='#a9bdc4';
+    c.fillText('BN11AM11WH',0,0);
+    let seed=23;
+    for(let i=0;i<16;i++) for(let j=0;j<16;j++) {
+      seed=seed*16807%2147483647;
+      if(seed%2) c.fillRect(215+i*3,-13+j*3,2,2);
+    }
+    c.restore();
+    c.fillStyle='#202629';
+    for (const [x,y,w,h] of [[60,56,66,111],[62,1128,79,77],[526,1102,35,56]]) {
+      c.beginPath(); c.roundRect(x,y,w,h,6); c.fill();
+    }
+  });
+  const base = rect(42,30,575,1220,55);
+  add(liner,wrap(solid(base,xy,.009,0),xy,[0,0,620,1250]),
+    standard({map:paint,roughness:.78,studio:.2}));
+  put(rect(39,27,578,1223,58),rubber,.005,.022,[rect(52,41,565,1209,41)],0);
+
+  // The lower insulating patch and the graphite foam have actual through holes.
+  const holes = [105,181,273,364].map(y=>cut(217,y));
+  for (const y of [455,546,637,728,819,910]) for(const x of [194,339]) holes.push(cut(x,y));
+  const foam = standard({color:0x303d42,roughness:.93,map:grain,studio:.15});
+  put([[141,48],[305,48],[305,395],[385,395],[385,922],[137,922],
+    [137,425],[107,425],[107,178],[141,178]],foam,.01,.038,holes,0);
+  put(box(137,922,481,1071),standard({color:0x555d4b,roughness:.81,bumpMap:grain,bumpScale:.4}),
+    .01,.033,[194,340,432].map(x=>cut(x,1003)),.003);
+
+  // White seal, dark carrier, three coated windows and their moulded locating clips.
+  put(rect(312,36,554,390,75),seal,.01,.02,[],0);
+  put(rect(319,41,551,385,70),rubber,.03,.035,[],0);
+  put(rect(412,72,519,352,45),rib,.065,.014,[],0);
+  for (const [name,size,round] of [['main',42,false],['macro',30,true],['wide',30,false]]) {
+    const [a,b] = optics[name], x=309-a*75, y=625-b*75;
+    const window = r => round ? cut(x,y,r) : rect(x-r,y-r,x+r,y+r,9);
+    const warm = name==='main';
+    const map = canvasTexture(160,160,c=>{
+      const t = c.createRadialGradient(80,86,0,80,86,96);
+      const colors = warm ? ['#ffddc4','#f9b390','#864d4b','#49363b'] : ['#e3fcff','#a6ebff','#46729b','#26394e'];
+      [0,.5,.54,1].forEach((p,i)=>t.addColorStop(p,colors[i]));
+      c.fillStyle=t; c.fillRect(0,0,160,160);
+    });
+    const glass = wrap(solid(window(size),xy,.018,0),xy,[x-size,y-size,x+size,y+size]);
+    add(liner,glass,standard({map,roughness:.24,metalness:.24,studio:.35}),0,0,.08);
+    put(window(size+5),rib,.078,.086,[window(size)],.003);
+    for (const sign of [-1,1]) for(const k of [-.57,.57]) {
+      const h = size+4, d=k*size;
+      put(box(x+d-4,y+sign*h-3,x+d+4,y+sign*h+3),rubber,.16,.045);
+      if (!round) put(box(x+sign*h-3,y+d-4,x+sign*h+3,y+d+4),rubber,.16,.045);
+    }
+  }
+  const [mx,my]=optics.mic, u=309-mx*75, v=625-my*75;
+  put(box(u-12,v-12,u+12,v+12),foam,.08,.038,[cut(u,v,6)],0);
+  const [fx,fy]=optics.flash, x=309-fx*75, y=625-fy*75;
+  put(rect(x-20,y-31,x+20,y+55,6),rib,.065,.04,[rect(x-12,y-24,x+12,y+46,10)],0);
+  put(rect(x-10,y-21,x+10,y+21,9),seal,.067,.019,[],0);
+  put(cut(x,y+33,8),seal,.067,.018,[],0);
+  batchHardware(liner,[rib,rubber,seal,foam]);
+  return liner;
+}
+
+// The keys on the right side. They leave the frame sideways when the phone opens.
+export function buildKeys(frame, W, { canvasTexture, standard, physical, add, slab }) {
+  const keys = new Group(), body = standard({ color: 0x35373b, roughness: .4, metalness: .9, studio: .8 }), dark = standard({ color: 0x101113, roughness: .7 }), steel = standard({ color: 0xb8bac0, roughness: .36, metalness: 1, studio: .6 }); frame.add(keys);
+  const bar = (y, l, m) => { const b = add(keys, slab(.21, l, .1, .13, .045, 6), m, W / 2 + .05, y, .05); b.rotation.y = Math.PI / 2; };
+  bar(3.4, 2.1, body);
+  for (const e of [-1, 1]) { add(keys, slab(.16, .2, .03, .16, .02, 2), dark, W / 2 - .13, 3.4 + e * .9, .12); add(keys, slab(.1, .3, .03, .1, .02, 2), dark, W / 2 - .09, 3.4 + e * .82, .1); }
+  // power key with the fingerprint sensor under its surface
+  bar(.94, 1.43, physical({ color: 0x24272b, roughness: .55, metalness: .3, clearcoat: .5, clearcoatRoughness: .3, studio: .7 }));
+  add(keys, slab(.09, 1.36, .02, .19, .01, 2), steel, W / 2 - .11, .94, .145); add(keys, slab(.05, .3, .01, .2, .006, 1), dark, W / 2 - .165, .94, .15);
+  return keys;
+}
