@@ -734,13 +734,33 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
 
   tag('volumeCable');
   // SIM tray, sliding out at the lower edge
-  const tray = new Group(), P = [80, 8, 460, 592], sim = (x, y) => [(x - 268) / 245, (300 - y) / 245]; { const [a, b] = lower(714, 640); tray.position.set(a, b, .07); inside.add(tune('tray', tray)); }
-  const simArt = art(P, 1.5, c => { c.fillStyle = '#17191c'; c.fillRect(80, 8, 380, 584); });
-  add(tray, wrap(solid([[80, 40], [100, 16], [400, 16], [440, 40], [440, 60], [425, 80], [425, 240], [445, 262], [445, 470], [92, 470], [92, 262], [110, 240], [110, 80], [80, 60]], sim, .1, .012, [box(150, 92, 356, 168), box(150, 260, 356, 350)]), sim, P), standard({ map: simArt, roughness: .5, metalness: .15, bumpMap: grain, bumpScale: .5 }), 0, 0, 0);
-  const simPlate = art([105, 45, 408, 420], 3, c => { c.fillStyle = '#c3bcae'; c.fillRect(105, 45, 303, 375); c.save(); c.translate(256, 212); c.rotate(Math.PI); c.textAlign = 'center'; text(c, 'SIM1', 0, 20, 62, '#938c7f', 700); c.restore(); c.save(); c.translate(256, 378); c.rotate(Math.PI); c.textAlign = 'center'; text(c, 'Face To Screen', 0, 10, 32, '#857e72', 600); c.restore(); });
-  add(tray, wrap(solid([[112, 52], [400, 52], [400, 412], [142, 412], [112, 384]], sim, .012, .003, [box(148, 90, 358, 170), box(148, 258, 358, 352)]), sim, [105, 45, 408, 420]), standard({ map: simPlate, roughness: .42, metalness: .85, roughnessMap: brushed, studio: .5 }), 0, 0, .1);
-  add(tray, solid(box(78, 470, 448, 512), sim, .13, .02), black, 0, 0, -.015); add(tray, solid(box(68, 512, 456, 542), sim, .16, .05), standard({ color: 0xb3262c, roughness: .55 }), 0, 0, -.03);
-  add(tray, slab(1.98, .2, .09, .22, .06, 5), physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }), 0, (300 - 566) / 245, .16);
+  // Two nano-SIM cards back to back: a black frame with a steel plate in the middle, so each side has a bed of 8.8 x 12.3 mm.
+  // Measured from photos of both sides. SIM1 is marked "Face To Screen"; the group's far side is the one towards the screen.
+  const tray = new Group(); { const [a, b] = lower(714, 640); tray.position.set(a, b, .07); inside.add(tune('tray', tray)); }
+  const rearSide = (x, y) => [(x - 360) / 405, (290 - y) / 405], screenSide = (x, y) => [(895 - x) / 405, (290 - y) / 405], sheetArea = [30, 20, 1220, 780];
+  const bed = (x0, x1) => [[x0 + 14, 66], [x1 - 14, 66], [x1, 80], [x1, 538], [x1 - 12, 553], [x0 + 62, 553], [x0, 492], [x0, 80]];
+  const cards = canvasTexture(1904, 1216, c => {
+    c.scale(1.6, 1.6); c.translate(-30, -20); c.fillStyle = '#1a1b1e'; c.fillRect(30, 20, 1190, 760);
+    for (let i = 0; i < 5000; i++) { c.fillStyle = i % 2 ? '#ffffff0a' : '#00000022'; c.fillRect(30 + rnd() * 1190, 20 + rnd() * 760, 1.6, 1.6); }
+    for (const x of [184, 718]) { c.save(); c.beginPath(); bed(x + 3, x + 354).forEach(([a, b], n) => n ? c.lineTo(a, b - (b > 500 ? 3 : -3)) : c.moveTo(a, b + 3)); c.closePath(); c.clip(); c.fillStyle = '#c4c3be'; c.fillRect(x - 9, 55, 375, 510); for (let i = 0; i < 1400; i++) { c.fillStyle = i % 2 ? '#ffffff2e' : '#5a58521f'; c.fillRect(x + rnd() * 330, 55 + rnd() * 510, 12 + rnd() * 40, .8); } c.restore(); }
+    const say = (t, x, y, size, ink, weight = 700) => { c.save(); c.translate(x, y); c.rotate(Math.PI); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${weight} ${size}px "Segoe UI", Roboto, sans-serif`; c.lineWidth = 2; c.strokeStyle = ink; c.strokeText(t, 0, 0); c.restore(); };
+    say('SIM2', 362, 292, 66, '#8f8a80'); say('SIM1', 896, 288, 66, '#8f8a80'); say('Face To Screen', 902, 497, 33, '#8f8a80', 600);
+    c.strokeStyle = '#33353a'; c.lineWidth = 3; c.beginPath(); c.roundRect(224, 612, 278, 44, 16); c.stroke(); say('K11 J2-6', 363, 635, 30, '#4a4c52', 600); say('\u6b64\u9762\u671d\u5c4f', 897, 624, 40, '#4a4c52', 600);
+  });
+  const shape = [[180, 36], [545, 36], [558, 45], [573, 90], [573, 240], [558, 256], [558, 325], [573, 365], [573, 602], [592, 604], [592, 678], [575, 680], [575, 732], [147, 732], [147, 680], [133, 678], [133, 604], [147, 602], [147, 365], [162, 325], [162, 256], [147, 240], [147, 90], [165, 45]];
+  const windows2 = [[227, 494, 133, 233], [228, 494, 350, 468]].map(([a, b, y0, y1]) => [[b - 16, y0 + 16, -.5], [b - 16, y1 - 16, 0], [a + 16, y1 - 16, .5], [a + 16, y0 + 16, 1]].flatMap(([x, y, t]) => Array.from({ length: 6 }, (_, n) => [x + 16 * Math.cos((t + n / 10) * Math.PI), y + 16 * Math.sin((t + n / 10) * Math.PI)])));
+  const plastic2 = standard({ map: cards, roughness: .55, metalness: .1, bumpMap: grain, bumpScale: .5 }), steelBed = standard({ map: cards, roughness: .4, metalness: .85, roughnessMap: brushed, studio: .55 });
+  const flip = pts => pts.map(([x, y]) => [1255 - x, y]);   // the same point, seen from the other side
+  add(tray, wrap(solid(shape, rearSide, .064, .006, [bed(184, 541)]), rearSide, sheetArea), plastic2, 0, 0, .056);
+  add(tray, wrap(solid(flip(shape), screenSide, .064, .006, [bed(718, 1075)]), screenSide, sheetArea), plastic2, 0, 0, -.02);
+  add(tray, wrap(solid(box(182, 62, 543, 556), rearSide, .006, .001, windows2), rearSide, sheetArea), steelBed, 0, 0, .05);
+  add(tray, wrap(solid(box(716, 62, 1077, 556), screenSide, .006, .001, windows2.map(flip)), screenSide, sheetArea), steelBed, 0, 0, .044);
+  // the spring that holds each card, the seal and the cap with the eject hole
+  for (const [m, x, z] of [[rearSide, 363, .114], [screenSide, 897, -.022]]) { add(tray, solid([[x - 85, 580], [x - 26, 578], [x - 12, 566], [x + 12, 566], [x + 26, 578], [x + 85, 580], [x + 85, 592], [x - 85, 592]], m, .008, .002), steel, 0, 0, z); add(tray, solid([[x - 20, 540], [x + 20, 540], [x + 26, 556], [x - 26, 556]], m, .03, .004), black, 0, 0, z > 0 ? .062 : .008); }
+  const seal = standard({ color: 0xb3262c, roughness: .5 }); add(tray, solid(box(140, 682, 598, 712), rearSide, .18, .03), seal, 0, 0, -.04); add(tray, new CylinderGeometry(.03, .03, .012, 18).rotateX(Math.PI / 2), seal, ...screenSide(790, 674), -.024);
+  const capMat = physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }); add(tray, slab(1.45, .1, .045, .24, .03, 5), capMat, ...rearSide(331, 750), .17);
+  add(tray, new CylinderGeometry(.034, .034, .012, 20), black, rearSide(85, 0)[0], rearSide(0, 770)[1] - .001, .05);
+  batchHardware(tray, [steel, black, seal, plastic2, steelBed]);
 
   tag('simTray');
   // ---- plastic cover with antennas and NFC coil
