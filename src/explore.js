@@ -90,6 +90,7 @@ export async function start(root, base) {
         fly(parts.inside.localToWorld(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)), new Vector3(-.12 * n, -.3, n), d);
       } else lookAtBoard();
     } else if (entry?.parts) { spread(1); show(p => entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, .78); }
+    else if (ref && !component(ref) && !place(ref)) { spread(1); show(p => p === 'antennaBoard'); const box = new Box3(); for (const [m, p] of meshes) if (p === 'antennaBoard') box.expandByObject(m); fit(box, BACK, .78); }
     else if (refs.length) {
       phone.visible = false; const one = component(refs[0]), p = place(refs[0]) ?? data.sizes[refs[0]]; if (one) {
         const k = 3 / Math.max(p.w, p.h); one.scale.setScalar(k); solo.add(one); const w = p.w * k / 2, h = p.h * k / 2, g = .32, e = .12;
@@ -99,15 +100,15 @@ export async function start(root, base) {
       }
     }
     for (const b of root.querySelectorAll('[data-view]')) { const [v, s] = b.dataset.view.split(':'); b.setAttribute('aria-pressed', v === view && (!s || +s === state.side)); }
-    const alone = $('[data-view=alone]'); alone.disabled = !id && !ref; $('.open').hidden = view !== 'phone'; wake();
+    const alone = $('[data-view=alone]'); alone.disabled = !id && (!ref || (place(ref) && !component(ref))); $('.open').hidden = view !== 'phone'; wake();
   }
 
   // ---- choosing a part
   const smallCard = ref => {
-    const s = data.small[ref], [kind, value, tol, volt, pack, page, a, b, text] = s, p = place(ref), rows = [['Value', value && value + (tol ? `, ${tol}` : '')], ['Rated voltage', volt?.replace(/V$/, ' V')], ['Size', pack && `${data.packs[pack] ?? ''} mm (type ${pack})`], ['Where', p ? (p.side > 0 ? 'Camera side of the board' : 'Screen side of the board') : 'Lower antenna board'], ['Circuit', data.circuits[page]]].filter(r => r[1]);
+    const s = data.small[ref], [kind, value, tol, volt, pack, page, a, b, text] = s, p = place(ref), rows = [['Value', value && value + (tol ? `, ${tol}` : '')], ['Rated voltage', volt?.replace(/V$/, ' V')], ['Size', pack && `${data.packs[pack] ?? ''} mm (type ${pack})`], ['Where', p ? (p.side > 0 ? 'Camera side of the board' : 'Screen side of the board') : +ref.slice(-2) < 10 ? 'Lower antenna board' : 'Second antenna board, not fitted'], ['Circuit', data.circuits[page]]].filter(r => r[1]);
     small.innerHTML = `<p class="kind">${KIND[kind]}</p><h2>${ref}</h2><p>${esc(text)}</p><figure class="symbol"><span>${esc(a || '')}</span><svg viewBox="0 0 160 60" aria-hidden="true">${SYMBOL[kind]}</svg><span>${esc(b || '')}</span></figure><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><h3>In the same circuit</h3><p class="refs">${Object.keys(data.small).filter(r => data.small[r][5] === page && r !== ref).slice(0, 24).map(r => `<a href="#${r}">${r}</a>`).join('')}</p>`;
   };
-  const otherCard = ref => { small.innerHTML = `<p class="kind">${data.other[ref][0]}</p><h2>${ref}</h2><p>${esc(data.other[ref][1])}</p><dl><div><dt>Circuit</dt><dd>${esc(data.circuits[data.other[ref][2]] ?? '')}</dd></div></dl>`; };
+  const otherCard = ref => { small.innerHTML = `<p class="kind">${data.other[ref][0]}</p><h2>${ref}</h2><p>${esc(data.other[ref][1])}</p><dl>${place(ref) ? `<div><dt>Where</dt><dd>${place(ref).side > 0 ? 'Camera' : 'Screen'} side of the board</dd></div>` : ''}${data.circuits[data.other[ref][2]] ? `<div><dt>Circuit</dt><dd>${esc(data.circuits[data.other[ref][2]])}</dd></div>` : ''}</dl>`; };
   function select(hash, view) {
     const key = decodeURIComponent(hash.replace(/^#/, '')), entry = data.entries[key], ref = !entry && (data.small[key] || data.other[key] || data.refs[key]) ? key : null;
     state.id = entry ? key : ref ? data.refs[ref] ?? null : null; state.ref = ref;
@@ -158,11 +159,11 @@ export async function start(root, base) {
   const lookup = () => {
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean), test = t => words.every(w => t.includes(w)); let shown = 0;
     for (const g of list.querySelectorAll('section')) { let any = 0; for (const a of g.querySelectorAll('li')) { const on = test(a.dataset.words); a.hidden = !on; any += on; } g.hidden = !any; shown += any; }
-    const small = words.length ? [...Object.keys(data.small).filter(r => test(`${r} ${data.small[r].slice(0, 5).join(' ')} ${data.small[r][6]} ${data.small[r][7]} ${data.circuits[data.small[r][5]]}`.toLowerCase())), ...Object.keys(data.other).filter(r => test(`${r} ${data.other[r][0]}`.toLowerCase()))] : [];
+    const small = words.length ? [...Object.keys(data.small).filter(r => test(`${r} ${data.small[r].slice(0, 5).join(' ')} ${data.small[r][6]} ${data.small[r][7]} ${data.circuits[data.small[r][5]]}`.toLowerCase())), ...Object.keys(data.other).filter(r => test(`${r} ${data.other[r][0]} ${data.other[r][1]}`.toLowerCase()))] : [];
     found.hidden = !small.length; found.querySelector('p').innerHTML = small.slice(0, 80).map(r => `<a href="#${r}">${r}</a>`).join(''); found.querySelector('h3').textContent = `Small parts: ${small.length}`; $('.circuits').hidden = !!words.length; $('.nothing').hidden = !!(shown || small.length);
   };
   search.addEventListener('input', lookup);
-  for (const d of root.querySelectorAll('.circuits details')) d.addEventListener('toggle', () => { const p = d.querySelector('p'); if (d.open && !p.childElementCount) p.innerHTML = Object.keys(data.small).filter(r => data.small[r][5] === +d.dataset.page).map(r => `<a href="#${r}">${r}</a>`).join(''); });
+  for (const d of root.querySelectorAll('.circuits details')) d.addEventListener('toggle', () => { const p = d.querySelector('p'); if (d.open && !p.childElementCount) p.innerHTML = [...Object.keys(data.small).filter(r => data.small[r][5] === +d.dataset.page), ...Object.keys(data.other).filter(r => data.other[r][2] === +d.dataset.page)].map(r => `<a href="#${r}">${r}</a>`).join(''); });
 
   // ---- drawing, only when something changed
   let width = 0, height = 0, before = performance.now();

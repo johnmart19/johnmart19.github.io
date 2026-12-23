@@ -1,4 +1,4 @@
-import { antenna, antennaBoard, bottom as rearFace, bottomFrames, bottomMarks, bracket, clip, empty, fiducials, legend, names, nut, profile, screwHoles, top as displayFace, topFrames, topMarks } from './alioth.js';
+import { antenna, antennaBoard, bottom as rearFace, bottomFrames, bottomMarks, bracket, clip, empty, fiducials, legend, names, nut, spareParts, spotsOnly, profile, screwHoles, top as displayFace, topFrames, topMarks } from './alioth.js';
 import { tune } from './tune.js';
 // The inside of the POCO F3, drawn from measurements of teardown photos.
 // Positions are given in pixels of three straight-on photos and converted to units of 10 mm.
@@ -871,12 +871,13 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const at = (map, x, y, z) => [...map(x, y), z];
   // A single component, at its real size, lying at the origin.
   const component = ref => {
-    const row = [...rearFace, ...displayFace, ...antenna].find(r => r[0] === ref), g = new Group(); if (!row) return null;
+    const row = [...rearFace, ...displayFace, ...antenna, ...spareParts].find(r => r[0] === ref), g = new Group(); if (!row) return null;
     const [, u, v, w, h] = row, front = rearFace.includes(row), turned = front ? 0 : 1, marks = (front ? bottomMarks : topMarks).filter(m => Math.abs(m[0] - u) < w / 2 + 1 && Math.abs(m[1] - v) < h / 2 + 1).map(m => [m[0] - u, m[1] - v, m[2], m[3]]);
     populate(g, [[ref, 0, 0, w, h, 0]], (x, y) => [(turned ? -x : x) * pitch, -y * pitch], 1, 0, [], marks); return g;
   };
-  const place = ref => { const row = [...rearFace, ...displayFace].find(r => r[0] === ref); if (!row) return null; const front = rearFace.includes(row), [x, y] = (front ? rear : displaySide)(row[1], row[2]); return { x, y, w: row[3] * pitch, h: row[4] * pitch, turn: (front ? -1 : 1) * row[5] * Math.PI / 180, side: front ? 1 : -1 }; };
-  const hit = (x, y, side) => { let best = null, size = 1e9; for (const [ref] of side > 0 ? rearFace : displayFace) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } } return best; };
+  const place = ref => { const row = [...rearFace, ...displayFace, ...spotsOnly].find(r => r[0] === ref); if (!row) return null; const front = row[6] ? row[6] > 0 : rearFace.includes(row), [x, y] = (front ? rear : displaySide)(row[1], row[2]); return { x, y, w: row[3] * pitch, h: row[4] * pitch, turn: (front ? -1 : 1) * row[5] * Math.PI / 180, side: front ? 1 : -1 }; };
+  const unused = spotsOnly.filter(r => !/^(SH|K)/.test(r[0]));
+  const hit = (x, y, side) => { let best = null, size = 1e9; for (const [ref] of [...(side > 0 ? rearFace : displayFace), ...unused.filter(r => r[6] === side)]) { const p = place(ref), c = Math.cos(-p.turn), q = Math.sin(-p.turn), dx = x - p.x, dy = y - p.y, a = Math.abs(dx * c - dy * q), b = Math.abs(dx * q + dy * c); if (a < p.w / 2 + .012 && b < p.h / 2 + .012 && p.w * p.h < size) { best = ref; size = p.w * p.h; } } return best; };
   return { tray, poseSpeaker, component, place, hit, points: { soc: [inside, ...at(displaySide,325.66,482.51,-.134)], battery: [inside, -1.2, -4.7, .26], motor: [inside, ...at(lower, 557, 558, .32)], sim: [tray, 0, -.9, .1], antenna: [seat, ...at(lower, 132, 617, .15)], usb: [inside, ...at(lower, 497, 700, .32)], speaker: [woofer, ...at(speak, 280, 400, -.1)] } };
 }
 
