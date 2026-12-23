@@ -160,7 +160,7 @@ function buildPhone(env, art) {
   add(front, new ShapeGeometry(rounded(W - .2, H - .2, .92), 20), physical({ color: 0, roughness: .06, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, studio: .16, blending: AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .07 }), 0, 0, .396);
   add(front, new CircleGeometry(.085, 24), physical({ color: 0x0a1220, roughness: .05, clearcoat: 1, iridescence: 1 }), 0, sh * .4775 - .02, .3965);
   add(front, slab(2.5, .05, .025, .01, 0), darkMetal, 0, H / 2 - .13, .397);
-  buildPanel(front, { canvasTexture, standard, physical, add });
+  parts.panelTail = buildPanel(front, { canvasTexture, standard, physical, add });
 
   // frame: rail, mid plate, buttons, port, speaker holes
   const frame = layer('frame');
@@ -387,7 +387,7 @@ export async function start(stage, chapters, base) {
     parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5;
     // Keep the outer glass facing out. Dragging reveals the liner.
     parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.liner.visible = open > .002;
+    parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.rotation.y = lerp(-1.55, -.3, s(.1, .9));
     parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = lerp(.5, 1, s(.3, 1)); parts.seat.visible = open > .002;
     if (open > .002) poseSpeaker(s(.23, 1));
     work.intensity = open * 300;

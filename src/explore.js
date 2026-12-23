@@ -42,7 +42,7 @@ export async function start(root, base) {
     const s = (a, b) => smooth(open, a, b), put = (n, k) => { const [x, y, z] = layout.layers[n]; parts[n].position.set(k * x, k * y, k * z); };
     put('front', s(0, .9)); put('frame', s(.08, .92)); put('inside', s(.2, 1)); put('cover', s(.12, 1)); put('back', s(0, .8));
     parts.keys.position.x = s(.45, 1) * 1.15; parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5; parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); parts.liner.visible = open > .002; phone.updateMatrixWorld(true);
+    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.rotation.y = -1.55 + 1.25 * s(.1, .9); phone.updateMatrixWorld(true);
   };
   const show = test => { const flat = test('volumeFlat') === 'flat'; volumeFlat.visible = flat; for (const [m, p] of meshes) m.visible = p === 'volumeFlat' ? flat : flat ? false : !!test(p); };
 

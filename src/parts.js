@@ -975,23 +975,51 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
   const X = [306, 14, 578, 588], at = (x, y) => [(x - 442) / 37.6, (301 - y) / 36.3];
   const map = canvasTexture(1088, 2296, c => {
     c.scale(4, 4); c.translate(-306, -14); c.fillStyle = '#17181b'; c.fillRect(306, 14, 272, 574);
-    c.fillStyle = '#6a6a68'; c.beginPath(); c.moveTo(328, 38); c.lineTo(552, 38); c.lineTo(552, 446); c.lineTo(500, 450); c.lineTo(468, 470); c.lineTo(392, 462); c.lineTo(384, 440); c.lineTo(328, 440); c.closePath(); c.fill();
-    let q = 9; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5200; i++) { const v = 84 + rnd() * 44 | 0; c.fillStyle = `rgba(${v},${v},${v - 2},.35)`; c.fillRect(328 + rnd() * 224, 38 + rnd() * 402, 1.4, 1.4); }
+    c.fillStyle = '#6a6a68'; c.beginPath(); c.moveTo(328, 38); c.lineTo(552, 38); c.lineTo(552, 470); c.lineTo(500, 482); c.lineTo(392, 482); c.lineTo(328, 470); c.closePath(); c.fill();
+    let q = 9; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5200; i++) { const v = 84 + rnd() * 44 | 0; c.fillStyle = `rgba(${v},${v},${v - 2},.35)`; c.fillRect(328 + rnd() * 222, 38 + rnd() * 430, 1.4, 1.4); }
     c.strokeStyle = '#77777533'; c.lineWidth = 1; c.beginPath(); c.moveTo(432, 90); c.lineTo(429, 352); c.quadraticCurveTo(448, 420, 468, 384); c.stroke();
-    c.fillStyle = '#c98a2e'; c.beginPath(); [[322, 458], [332, 446], [384, 444], [392, 466], [470, 474], [498, 450], [552, 446], [556, 500], [562, 530], [574, 530], [574, 560], [548, 562], [540, 572], [322, 570]].forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
-    c.strokeStyle = '#a96d1c'; c.lineWidth = .8; for (let i = 0; i < 34; i++) { c.beginPath(); c.moveTo(326 + i * 6.6, 470); c.lineTo(330 + i * 6.4, 566); c.stroke(); }
-    for (let i = 0; i < 60; i++) { c.fillStyle = ['#2a2118', '#d9c9a4', '#6b4a1c'][i % 3]; c.fillRect((i % 2 ? 336 : 528) + rnd() * 30, 466 + rnd() * 90, 2 + rnd() * 3, 1.5 + rnd() * 2); }
-    c.fillStyle = '#f2d9ae'; c.font = '600 6px system-ui'; c.fillText('HW 2012.1.01', 482, 494); c.fillText('REV1', 512, 486);
   });
   const q = (cx, cy, a) => Array.from({ length: 8 }, (_, i) => [cx + Math.cos(a + i / 7 * Math.PI / 2) * 34, cy + Math.sin(a + i / 7 * Math.PI / 2) * 34]);
   const g = solid([...q(544, 48, -Math.PI / 2), ...q(544, 554, 0), ...q(340, 554, Math.PI / 2), ...q(340, 48, Math.PI)], at, .012, 0); wrap(g, at, X);
   const back = new Group(); back.rotation.y = Math.PI; back.position.z = .2; front.add(back);
   add(back, g, standard({ map, roughness: .62, metalness: .2, studio: .5 }));
-  const plate = standard({ color: 0xc4c0b6, roughness: .5, metalness: .95, studio: .5 });
-  add(back, solid([[334, 502], [410, 500], [412, 489], [434, 489], [434, 502], [524, 502], [524, 556], [506, 584], [334, 584]], at, .03, .006), plate, 0, 0, .012);
-  for (const [x, y] of [[478, 538], [380, 566]]) add(back, solid([[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 5], [x - 5, y + 5]], at, .006, .001), standard({ color: 0x3b3a37, roughness: .6 }), 0, 0, .042);
-  add(back, solid([[507, 453], [540, 453], [540, 478], [507, 478]], at, .04, .008), standard({ color: 0x9a5d2b, roughness: .4, metalness: .4 }), 0, 0, .012);
-  add(back, solid([[536, 514], [560, 514], [560, 540], [536, 540]], at, .04, .008), standard({ color: 0x1a1b1e, roughness: .5 }), 0, 0, .012);
+// Flex, stiffener, chips and plug, measured from user2/21 (its lower right part, 1100 pixels wide).
+  const P = (x, y) => at(302.5 + x * .275, 360 + y * .275), rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const put = (points, h, m, z, bevel = .004, holes = []) => add(back, solid(points, P, h, bevel, holes), m, 0, 0, z);
+  const area = [50, 270, 960, 830];
+  const traces = canvasTexture(1820, 1120, c => {
+    c.scale(2, 2); c.translate(-50, -270); c.fillStyle = '#cf8a2b'; c.fillRect(50, 270, 910, 560); c.lineWidth = 2.2; c.strokeStyle = '#b06f1b';
+    for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(66 + i * 5, 740); c.lineTo(66 + i * 5, 430 - i * 6); c.lineTo(120 + i * 6, 380 - i * 4); c.stroke(); c.beginPath(); c.moveTo(340, 436 + i * 6); c.lineTo(690, 432 + i * 6); c.lineTo(760 + i * 8, 500 + i * 3); c.lineTo(812 + i * 8, 640); c.stroke(); }
+    for (const [x, y] of [[118, 304], [140, 304], [162, 304], [205, 304], [228, 304], [250, 304], [120, 330], [250, 330], [120, 356], [250, 356], [303, 370]]) { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fillStyle = '#e4b968'; c.fill(); c.strokeStyle = '#8d5a17'; c.stroke(); }
+    c.fillStyle = '#e7c98a'; c.fillRect(875, 462, 38, 36); c.strokeStyle = '#f3e3c0'; c.lineWidth = 2.5;
+    for (const l of [[[110, 550], [110, 510], [200, 510]], [[360, 492], [368, 492], [368, 458], [488, 458], [488, 490], [660, 490]], [[905, 508], [940, 522], [940, 600]]]) { c.beginPath(); l.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }
+    c.fillStyle = '#6d6a4e'; for (const r of [[138, 372, 80, 106], [214, 405, 84, 72], [76, 576, 82, 112], [818, 530, 112, 32]]) c.fillRect(...r);
+  });
+  const amber = physical({ map: traces, roughness: .45, metalness: .2, clearcoat: .5 }), plate = standard({ color: 0xb9b1a6, roughness: .55, metalness: .85, studio: .5 }), dark = standard({ color: 0x141519, roughness: .5 }), copper = standard({ color: 0xb8743c, roughness: .4, metalness: .45 }), foil = standard({ color: 0x4a4636, roughness: .6 }), pale = standard({ color: 0xd9d4c6, roughness: .45, metalness: .5 }), goldPin = standard({ color: 0xe2b85c, roughness: .3, metalness: 1 });
+  add(back, wrap(solid([[105, 285], [322, 285], [328, 425], [440, 440], [560, 425], [690, 395], [700, 325], [915, 320], [920, 505], [945, 520], [945, 672], [885, 672], [800, 640], [795, 520], [230, 600], [150, 680], [115, 750], [58, 750], [58, 350], [100, 345]], P, .018, .003), P, area), amber, 0, 0, .012);
+  put([[800, 640], [885, 668], [955, 672], [955, 730], [905, 760], [880, 815], [646, 815], [645, 792], [745, 725]], .016, dark, .012);
+  put([[565, 430], [738, 425], [750, 470], [812, 498], [800, 512], [760, 498], [700, 466], [535, 466]], .01, dark, .031, .002);
+  const label = canvasTexture(420, 160, c => { c.fillStyle = '#141519'; c.fillRect(0, 0, 420, 160); c.fillStyle = '#e6e8ea'; c.font = '600 44px "Segoe UI", system-ui, sans-serif'; c.fillText('REV1', 210, 98); c.fillText('HW 2012.1.01', 24, 148); });
+  { const [x0, y0] = P(632, 472), [x1, y1] = P(737, 432); add(back, new PlaneGeometry(x1 - x0, y1 - y0), standard({ map: label, roughness: .5 }), (x0 + x1) / 2, (y0 + y1) / 2, .044); }
+  // metal stiffener with its two rubber feet
+  put([[118, 510], [375, 510], [375, 465], [480, 465], [480, 510], [800, 510], [800, 606], [745, 715], [640, 790], [640, 815], [80, 815], [226, 602], [226, 560], [118, 555]], .05, plate, .034, .008);
+  for (const [x, y] of [[634, 650], [280, 746]]) put(rect(x - 16, y - 17, x + 16, y + 17), .012, foil, .086, .002);
+  // folded touch flex with its two slots, the touch chip and the pads of the glass
+  put([[715, 328], [900, 328], [900, 402], [866, 446], [756, 446], [715, 402]], .03, copper, .031, .008); put(rect(745, 338, 872, 372), .03, copper, .058, .008);
+  for (const x of [724, 878]) put(rect(x, 334, x + 12, 396), .008, dark, .064, .001); for (const x of [780, 840]) add(back, new CylinderGeometry(.045, .045, .008, 16).rotateX(Math.PI / 2), foil, ...P(x, 396), .066);
+  put(rect(862, 568, 934, 640), .07, dark, .031, .006); put(rect(80, 682, 126, 712), .05, dark, .031, .005); put([[752, 688], [776, 684], [770, 716], [748, 722]], .02, copper, .03, .003);
+  // small parts around the chips
+  const bits = []; for (const [x0, y0, nx, ny] of [[146, 382, 4, 6], [222, 414, 4, 4], [84, 586, 4, 6], [826, 540, 7, 2]]) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if ((i * 7 + j * 3) % 5) bits.push([x0 + 8 + i * 17, y0 + 7 + j * 16, (i + j) % 3]);
+  { const body = new InstancedMesh(new BoxGeometry(.085, .05, .035), standard({ roughness: .5 }), bits.length), o = new Object3D(), ink = new Color(); bits.forEach(([x, y, k], i) => { const [a, b] = P(x, y); o.position.set(a, b, .049); o.rotation.z = k === 1 ? Math.PI / 2 : 0; o.updateMatrix(); body.setMatrixAt(i, o.matrix); body.setColorAt(i, ink.setHex([0xa18467, 0xcfcabb, 0x2a2622][k])); }); back.add(body); }
+  // The tail folds through the frame. Its plug meets the socket beside the SIM reader.
+  const hinge = new Group(), [hx, hy] = P(952, 676), T = (x, y) => { const [a, b] = P(x, y); return [a - hx, b - hy]; }; hinge.position.set(hx, hy, .03); back.add(hinge);
+  const end = (points, h, m, z, bevel = .003) => add(hinge, solid(points, T, h, bevel), m, 0, 0, z);
+  end([[945, 616], [1016, 616], [1016, 712], [990, 712], [990, 732], [945, 732]], .014, dark, 0); end([[1014, 612], [1052, 604], [1052, 744], [1014, 712]], .012, standard({ color: 0xcf8a2b, roughness: .45, metalness: .25 }), 0);
+  for (let i = 0; i < 6; i++) end([[1018, 624 + i * 15], [1050, 616 + i * 20], [1050, 619 + i * 20], [1018, 627 + i * 15]], .002, copper, .0125, 0);
+  for (const y of [650, 688]) for (const x of [978, 1000]) end(rect(x, y - 9, x + 9, y + 9), .002, pale, .0145, 0);
+  end(rect(1046, 598, 1088, 750), .02, pale, .012); end(rect(1053, 606, 1081, 742), .05, dark, .03, .005); end(rect(1062, 616, 1072, 732), .006, foil, .08, .001);
+  for (let i = 0; i < 20; i++) for (const x of [1057, 1076]) end(rect(x - 3.4, 615 + i * 6.05, x + 3.4, 618.4 + i * 6.05), .006, goldPin, .081, 0);
+  return hinge;
 }
 
 // The aluminium frame, seen from the back (T) and from the display side (F).
@@ -1049,69 +1077,7 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
   wall(27, 184, 256, 188); wall(27, 496, 258, 500); wall(26, 188, 29.5, 496); wall(254, 188, 257.5, 496); wall(120, 24, 124, 58, .1); wall(158, 24, 161, 62, .1); wall(124, 57, 206, 60, .1);
   wall(50, 48, 98, 52.5, .14, dark); wall(50, 91, 98, 95.5, .14, dark); wall(50, 48, 54.5, 95, .14, dark); wall(94, 48, 98.5, 95, .14, dark); add(inner, solid(soft(56, 55, 93, 89, 2), T, .03, .006), copper, 0, 0, -.12);
 
-  // OLED tails protrude through milled openings. Use a single drawing in the
-  // assembly photo's coordinates so traces stay registered to the cutouts.
-  const area = [80,810,522,1024];
-  const tails = canvasTexture(1326,642,c=>{
-    c.scale(3,3); c.translate(-80,-810);
-    c.fillStyle='#ab4907'; c.fillRect(80,810,442,214);
-    c.fillStyle='#d3760e'; c.fillRect(90,838,63,167); c.fillRect(482,943,31,74);
-    c.lineWidth=1;
-    const line = (path,color) => {
-      c.strokeStyle=color; c.beginPath();
-      path.forEach(([x,y],i)=>i ? c.lineTo(x,y) : c.moveTo(x,y)); c.stroke();
-    };
-    for(let i=0;i<24;i++){
-      const x=386+i*2.55;
-      line([[x,829],[x,845],[x+(i-12)*.32,852],[x+(i-12)*.32,869]],'#76330a');
-      c.fillStyle='#ffce77'; c.fillRect(x,827,1.23,19);
-    }
-    c.fillStyle='#261c19';
-    for (const b of [[375,826,8,32],[380,822,72,6],[450,826,8,32],[389,896,19,9],[480,944,12,76]])
-      c.fillRect(...b);
-    for(let i=0;i<10;i++){
-      line([[388,907+i*1.3],[417,907+i*1.3],[428,916+i*1.3],[460,916+i*1.3]],'#612f15');
-      line([[493,959+i*5],[504,953+i*5],[514,953+i*5]],'#f4af48');
-    }
-    for(const [x,y] of [[103,841],[87,940]]) {
-      for(let i=0;i<7;i++) {
-        line([[x+i*4,y],[x+i*4,y+14],[x+10+i*4,y+24],[x+10+i*4,y+57]],'#f4af48');
-      }
-      for(const [dx,dy,w,h,cols,rows] of [[6,8,10,4,2,2],[3,21,5,3,4,3],[11,36,10,8,2,2],[27,26,5,3,5,3]]) {
-        for(let a=0;a<cols;a++) for(let b=0;b<rows;b++) {
-          const l=x+dx+a*(w+3), t=y+dy+b*(h+2);
-          c.fillStyle='#b6aa86'; c.fillRect(l,t,w,h);
-          c.fillStyle='#282429'; c.fillRect(l+1,t,w-2,h);
-        }
-      }
-    }
-    // Close-up 9: the black stiffener, white alignment marks and fine gold pins.
-    c.fillStyle='#17161b'; c.fillRect(498,951,15,62);
-    for(let i=0;i<20;i++) for(const x of [499,509]){
-      c.fillStyle='#e6c38a'; c.fillRect(x,958+i*2.56,3.4,1.25);
-    }
-    c.fillStyle='#f4ebde'; c.font='bold 5px monospace'; c.fillText('18',431,864);
-    c.fillText('40',481,970); c.fillText('39',481,1000);
-    c.fillStyle='#2a201a';
-    for (const x of [398,432]) {c.beginPath(); c.arc(x,856,2.5,0,7); c.fill();}
-  });
-  const filmMat=standard({map:tails,roughness:.43,metalness:.32,studio:.35});
-  const tail = (points,z=-.106) => add(inner,wrap(solid(points,oled,.024,.004),oled,area),filmMat,0,0,z);
-  tail([[101,845],[107,839],[143,839],[151,846],[151,856],[179,856],[186,863],[186,899],[181,904],[102,904]]);
-  tail(soft(369,819,466,868,6));
-  tail(soft(388,896,481,921));
-  tail([[87,936],[117,936],[128,945],[128,966],[114,980],[114,1009],[104,1016],[87,1016]]);
-  tail([[416,930],[438,930],[449,954],[491,954],[491,1010],[457,1010],[457,982],[416,982]]);
-  // Fold the free end inward from the frame edge. Register the pad grid
-  // to the SIM flex socket, keeping the stiffener on the outer face.
-  const tip = (x,y) => [oledSocket[0]+(505.5-x)/62.5,oledSocket[1]+(982.5-y)/62.5];
-  const tongueEnd = [[484,952],[493,952],[493,948],[515,948],
-    [515,1017],[493,1017],[493,1012],[484,1012]];
-  const plugFilm = solid(tongueEnd,tip,.024,.004);
-  add(inner,wrap(plugFilm,tip,area),filmMat,0,0,.068);
-  add(inner,solid(box(488,961,491,1010),oled,.194,.006),dark,0,0,-.104);
-  for(const x of [497,512]) add(inner,solid(box(x,952,x+2,1013),tip,.014,.002),metal,0,0,.092);
-  batchHardware(inner,[filmMat,metal,dark,graphite]);
+  batchHardware(inner,[metal,dark,graphite]);
 
   // the side under the display
   const film = canvasTexture(780, 260, c => { c.scale(5, 5); c.translate(-82, -500); c.fillStyle = '#e8b400'; c.fillRect(82, 500, 156, 52); c.fillStyle = '#f7efcf'; for (const [x, n] of [[90, 1], [100, 2], [112, 1], [126, 1], [141, 4], [161, 4], [178, 1], [192, 1], [205, 4], [216, 4], [227, 4]]) for (let i = 0; i < n; i++) { c.beginPath(); c.arc(x, 512 + i * 8, 2, 0, 7); c.fill(); } });
