@@ -6,7 +6,7 @@ import {
   Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { optics, paintGlass, buildInside, buildKeys, buildLiner, buildPanel, buildTray, clearGlass } from './parts.js';
+import { optics, paintGlass, buildInside, buildRail, buildKeys, buildLiner, buildPanel, buildTray, clearGlass } from './parts.js';
 import { home, layout, tune, tuned } from './tune.js';
 
 // One unit is 10 mm. The POCO F3 is 76.4 x 163.7 x 7.8 mm.
@@ -166,21 +166,19 @@ function buildPhone(env, art) {
 
   // frame: rail, mid plate, buttons, port, speaker holes
   const frame = layer('frame');
-  add(frame, slab(W, H, 1.05, .44, .13, 7, [W - .52, H - .52, .82]), metal, 0, 0, .27);
-  buildTray(frame, { canvasTexture, standard, physical, add });
+  buildRail(frame,W,H,metal,matte,add);
   parts.keys = buildKeys(frame, W, { canvasTexture, standard, physical, add, slab });
-  const under = (x, w) => { const m = add(frame, slab(w, .15, .075, .04, 0), matte, x, -H / 2 - .002, .05); m.rotation.x = Math.PI / 2; };
-  under(0, .92); for (let i = 0; i < 6; i++) under(1.25 + i * .27, .15);
   for (const y of [H / 2 - 2.1, -H / 2 + 2.1]) for (const x of [-1, 1]) add(frame, new BoxGeometry(.02, .1, .4), matte, x * (W / 2 - .003), y, .05);
 
   // inside: see parts.js. Both layers face the back of the phone.
   const inside = layer('inside'), cover = layer('cover'); const seat = parts.seat = new Group(); inside.rotation.y = cover.rotation.y = seat.rotation.y = Math.PI; seat.position.z = .1; frame.add(seat);
   const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat } = buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art });
+  buildTray(frame, { canvasTexture, standard, physical, add, place: place3 });
   inside.scale.z = cover.scale.z = seat.scale.z = .5;
 
   // back, built facing +z and then turned around
   const back = layer('back'); back.rotation.y = Math.PI;
-  add(back, slab(W - .05, H - .05, 1.02, .4, .3, 18, null, true), glassBack, 0, 0, .39);
+  add(back, slab(W - .05, H - .05, 1.02, .08, .063, 10, null, true), glassBack, 0, 0, .39);
   add(back, new PlaneGeometry(W, H), standard({ map: art.back, transparent: true, depthWrite: false, roughness: .3, metalness: .35, color: 0xffffff, emissive: 0x2a2d33, emissiveMap: art.back, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, .3925);
 
   parts.liner = buildLiner(back, { canvasTexture, standard, add, grain });
@@ -192,7 +190,7 @@ function buildPhone(env, art) {
   const gloss = (map, studio) => physical({ map, roughness: 1, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: .008, envMapIntensity: .7, studio });
   const outline = (w, h, r, t, color) => { const s = rounded(w, h, r); s.holes.push(rounded(w - t * 2, h - t * 2, r - t)); return new Mesh(new ShapeGeometry(s, 48), standard({ color, roughness: .3, metalness: 1, studio: .7 })); };
   const plate = (w, h, r, depth, bevel, map, x, y, z, studio, edge) => { add(cam, fitted(slab(w, h, r, depth, bevel, 8), w, h), gloss(map, studio), x, y, z); const o = outline(w - bevel * .7, h - bevel * .7, r - bevel * .35, .026, edge); o.position.set(x, y, z + .0012); cam.add(o); };
-  plate(2.77, 4.28, .93, .1, .035, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x6b6e74);
+  plate(2.77, 4.28, .93, .07, .03, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x6b6e74);
   plate(1.71, 4.04, .855, .1, .04, gradient('#2c2e32', '#070809'), ...at(231, 343.5), .15, .14, 0x6b6e74);
   // 48MP AI TRIPLE CAMERA
   const strip = canvasTexture(128, 1024, (c, w, h) => { c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillStyle = '#eceef1'; c.save(); c.translate(-500, 0); c.scale(1.22, 1); c.font = '700 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('48MP', 0, 0); c.restore(); c.font = '400 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('AI TRIPLE CAMERA', -215, 0, 700); });
@@ -238,6 +236,24 @@ function buildPhone(env, art) {
 
 
   parts.tray = tray;
+  // Share the same assembly path in the scroll scene and the inspector.
+  // Unseat the plug and withdraw the tray before separating the layers.
+  parts.spread = (open,fan=1) => {
+    const step=(a,b)=>smooth(open,a,b);
+    const gap=step(.17,.92), slide=step(.396,1), lift=step(.25,1);
+    for(const name of ['front','frame','inside','cover','back']){
+      const [x,y,z]=layout.layers[name];
+      parts[name].position.set(x*fan*slide,y*slide,z*gap);
+    }
+    parts.cover.position.z-=.165*(1-lift);
+    parts.inside.scale.z=parts.cover.scale.z=parts.seat.scale.z=.5+.5*lift;
+    parts.keys.position.x=step(.35,.95)*1.15;
+    parts.tray.position.y=home(tray).y-2.12*step(.08,.24);
+    parts.back.rotation.y=Math.PI-.2*slide;
+    parts.liner.visible=parts.panelTail.visible=open>.002;
+    parts.panelTail.pose(step(.49,.93));
+    poseSpeaker(lift);
+  };
   return { phone, parts, display, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat, points: { ...points, volume: [parts.keys, W / 2 + .1, 3.4, 0], finger: [parts.keys, W / 2 + .1, .94, 0], panel: [front, W / 2 - .5, 6.2, .2], main: [cam, ...axis('main'), .17], wide: [cam, ...axis('wide'), .17], macro: [cam, ...axis('macro'), .17], mic: [cam, ...axis('mic'), .17] } };
 }
 
@@ -388,21 +404,10 @@ export async function start(stage, chapters, base) {
       twin.position.set(narrow ? 3.4 : pivot.position.x - 5.6 + gone * 2, pivot.position.y + 1.1 + gone * 26, -5.5 - gone * 6);
       twin.rotation.set(.06 + mouse.sy * .16, Math.PI - .42 + mouse.sx * .3 + drag.x * .6 + gone * 1.6, .2 + Math.sin(t * .5 + 1) * .015);
     }
-    const s = (from, to) => smooth(open, from, to);
-    // the layers fan out sideways, so none hides the next one
-    const fan = narrow ? .84 : 1, put = (n, k) => { const [x, y, z] = layout.layers[n]; parts[n].position.set(k * x * fan, k * y, k * z); };
-    put('front', s(0, .9)); put('frame', s(.08, .92)); put('inside', s(.2, 1)); put('cover', s(.12, 1)); put('back', s(0, .8));
-    // Allow for the mated socket and flex below the cover at half depth.
-    parts.cover.position.z -= .14*(1-s(.23,1));
-    parts.inside.visible = parts.cover.visible = open > .002; renderer.shadowMap.needsUpdate = open > .002;
+    parts.spread(open,narrow ? .84 : 1);
+    parts.inside.visible=parts.cover.visible=parts.seat.visible=open>.002;
+    renderer.shadowMap.needsUpdate=open>.002;
     key.target.position.copy(pivot.position); key.position.set(pivot.position.x - 15, pivot.position.y + 17, 24);
-    parts.keys.position.x = s(.45, 1) * 1.15;
-    parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5;
-    // Keep the outer glass facing out. Dragging reveals the liner.
-    parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.pose(s(.1, .9));
-    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = lerp(.5, 1, s(.3, 1)); parts.seat.visible = open > .002;
-    if (open > .002) poseSpeaker(s(.23, 1));
     work.intensity = open * 300;
     // screen
     const want = (k > .5 ? b : a).screen;

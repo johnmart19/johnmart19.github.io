@@ -176,7 +176,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     const c=Math.cos(t*Math.PI/180), q=Math.sin(t*Math.PI/180), x=u-a, y=v-b; return Math.abs(x*c+y*q)<w/2+.35&&Math.abs(y*c-x*q)<h/2+.35; }));
   const pale=ref=>(names[ref]??'').startsWith('DP2520');   // ceramic band splitters are light grey
   function populate(layer,rows,map,sign,base,frames=[],marks=[]) {
-    const boxes=[], dots=[], caps=[];
+    const boxes=[], dots=[], caps=[], collars=[];
     const pad=(x,y,w,h,z,d,color,r=0)=>boxes.push([x,y,base+sign*(z+d/2),w,h,d,color,r]);
     for(const [edge,...holes] of frames){
       const wall=add(layer,solid(edge,map,.088,0,holes),leaf); wall.position.z=sign>0?base:base-.088;
@@ -244,9 +244,19 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
           for(const [scale,z,d,color] of [[.84,.048,.042,0xd8b166],[.66,.063,.017,0xe0d9c8],[.47,.069,.01,0x292422],[.17,.078,.019,0xe8bc64]])
             dots.push([x,y,base+sign*z,w*scale,h*scale,d,color,0]);
         } else if(Math.abs(w-h)<.04){
-          pad(x,y,w*.96,h*.96,0,.035,0x9a9077,r);
-          for(const [scale,z,color] of [[.77,.044,0xe7bb61],[.51,.06,0x141315],[.21,.074,0xe5cf91]])
-            dots.push([x,y,base+sign*z,Math.min(w,h)*scale,Math.min(w,h)*scale,.021,color,0]);
+          // Murata SWG test socket. Keep the switched contact below the
+          // rolled probe lip. All eleven collars share one lathed profile.
+          const size=Math.min(w,h,.2);
+          pad(x,y,size*.99,size*.99,0,.014,0x837768,r);
+          pad(x,y,size*.91,size*.94,.014,.025,0x282729,r);
+          for(const a of [-1,1]){
+            pad(...rel(a*size*.443,0),size*.107,size*.34,.014,.03,0xb9a174,r);
+            for(const b of [-1,1]) pad(...rel(a*size*.39,b*size*.39),size*.19,size*.18,.014,.023,0xc2b6a0,r);
+          }
+          collars.push([x,y,base+sign*.036,size,size,.054,0xce983d,r]);
+          dots.push([x,y,base+sign*.046,size*.575,size*.575,.016,0x17151a,0]);
+          pad(x,y,size*.402,size*.118,.054,.008,0x91662b,r);
+          dots.push([x,y,base+sign*.065,size*.17,size*.17,.012,0xf2c468,0]);
         } else {
           // antenna spring: a folded gold leaf on its solder foot
           const tall=h>w; pad(x,y,w*.94,h*.94,0,.018,0x9d927c,r);
@@ -274,6 +284,11 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
         }
       }
     }
+    if(collars.length){
+      const section=[[.41,0],[.418,.16],[.403,.29],[.399,.82],[.381,.96],[.357,1],
+        [.311,1],[.288,.88],[.286,.21],[.304,0],[.41,0]];
+      hardware(layer,new LatheGeometry(section.map(([a,b])=>new Vector2(a,b)),36).rotateX(Math.PI/2),collars);
+    }
     hardware(layer,new BoxGeometry(1,1,1),boxes); hardware(layer,new CylinderGeometry(.5,.5,1,28).rotateX(Math.PI/2),dots);
     if(caps.length) label(layer,caps,marks.map(([u,v,size,kind])=>[...map(u,v),size*pitch,kind]),sign);
   }
@@ -296,7 +311,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
         c.fillStyle=light?'#34352f':'#c4c2ba';
         if(name){
           const fit=(t,most,wide)=>{ c.font='600 100px "Segoe UI", Roboto, sans-serif'; return Math.min(most,100*wide/c.measureText(t).width); };
-          const a=fit(name,short*(code?.27:.42),long*.8); c.font=`600 ${a}px "Segoe UI", Roboto, sans-serif`; c.fillText(name,0,code?-a*.42:0);
+          const a=fit(name,short*(code ? .27 : .42),long*.59); c.font=`600 ${a}px "Segoe UI", Roboto, sans-serif`; c.fillText(name,0,code?-a*.42:0);
           if(code){ const b=fit(code,a*.66,long*.6); c.fillStyle='#8f9094'; c.font=`500 ${b}px "Segoe UI", Roboto, sans-serif`; c.fillText(code,0,a*.6); }
         }
         c.restore();
@@ -342,7 +357,13 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     add(inside,new PlaneGeometry(u-a,v-b),standard({map:sheet,transparent:true,roughness:.5,metalness:.35,polygonOffset:true,polygonOffsetFactor:-2}),(a+u)/2,(b+v)/2,.1012); }
   // K7301: the bracket at the lower left edge. K7302: the plate with the M1.2 insert. Beside them the clip of the top antenna.
   add(inside,solid(bracket[0],rear,.045,.006,[bore(63.05,580,7.4)]),leaf,0,0,.102);
-  add(inside,solid(nut[0],rear,.022,.004),leaf,0,0,.101); add(inside,solid(bore(352.7,340.1,7.35),rear,.111,.004,[bore(352.7,340.1,4.6)]),leaf,0,0,.101);
+  add(inside,solid(nut[0],rear,.022,.004),leaf,0,0,.101);
+  const insert=rear(352.7,340.1);
+  add(inside,new CylinderGeometry(.061,.061,.003,28).rotateX(Math.PI/2),black,...insert,.124);
+  const threadProfile=[[.096,0],[.096,.079],[.09,.089],[.069,.089],[.059,.079]];
+  for(let i=4;i>=1;i--) threadProfile.push([.059,.016*i],[.054,.016*i-.007]);
+  threadProfile.push([.059,0],[.096,0]);
+  add(inside,new LatheGeometry(threadProfile.map(([a,b])=>new Vector2(a,b)),36).rotateX(Math.PI/2),steel,...insert,.123);
   for(const [edge,...holes] of clip) add(inside,solid(edge,rear,.13,.006,holes),leaf,0,0,.101);
 
   tag('board');
@@ -375,7 +396,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     text(c,'GA11A811',657,284,13,'#999a99',400,-Math.PI/2);
     c.fillStyle='#a48346'; c.fillRect(681,256,5,38);
   });
-  add(inside,wrap(solid(box(536,214,686,340),board,.29,.025),board,earArea),
+  add(inside,wrap(solid(box(536,214,680,340),board,.29,.025),board,earArea),
     standard({map:ear,roughness:.56,metalness:.33}),0,0,-.045);
   on(box(584,209,641,216),.062,black,.123,.008);
   const flange = [[545,310],[583,310],[586,302],[638,302],[641,310],
@@ -399,7 +420,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // The receiver's two pads sit under the display-side springs.
   for(const ref of ['J6005','J6006']){
     const [x,y]=socketAt(ref);
-    add(inside,new BoxGeometry(.35,.16,.018),copper,x-.048,y,-.09);
+    add(inside,new BoxGeometry(.47,.16,.018),copper,x-.108,y,-.09);
     add(inside,new BoxGeometry(.19,.122,.012),gold,x,y,-.075);
   }
 
@@ -516,13 +537,13 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const crease = canvasTexture(512, 512, c => { c.fillStyle = '#808080'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 120; i++) { const x = rnd() * 512, y = rnd() * 512, a = rnd() * 7, l = 60 + rnd() * 190; c.strokeStyle = rnd() > .5 ? '#9a9a9a30' : '#66666630'; c.lineWidth = 8 + rnd() * 34; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * .5 + 12, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });
   const sheet = physical({ color: 0x0e0f12, roughness: .3, metalness: .55, clearcoat: .7, clearcoatRoughness: .25, bumpMap: crease, bumpScale: .8, envMapIntensity: 1.25 });
   const S = [220, 390, 780, 1010];
-  add(cover, wrap(solid([[470, 640], [690, 640], [690, 762], [704, 770], [704, 850], [668, 905], [668, 1000], [236, 1000], [232, 762], [470, 762]], board, .02, .004), board, S), sheet, 0, 0, -.16);
+  add(cover, wrap(solid([[470, 677], [690, 677], [690, 762], [704, 770], [704, 850], [668, 905], [668, 1000], [236, 1000], [232, 762], [470, 762]], board, .02, .004), board, S), sheet, 0, 0, -.035);
 
   tag('graphite');
   // ---- battery BM4Y
   const bw = 6.6, bh = 8.5, bx = .1, by = -1.3;
   add(inside, slab(bw, bh, .16, .5, .1, 4), standard({ color: 0x1a1b1f, roughness: .42, metalness: .35, bumpMap: grain, bumpScale: .3 }), bx, by, .24);
-  add(inside, slab(bw - .12, .22, .06, .34, .04, 3), standard({ color: 0x101114, roughness: .3, metalness: .4 }), bx, by + bh / 2 + .075, -.012);
+  add(inside, slab(bw - .12, .22, .06, .237, .04, 3), standard({ color: 0x101114, roughness: .3, metalness: .4 }), bx, by + bh / 2 + .075, -.012);
   for (const x of [-1, 1]) add(inside, new CylinderGeometry(.075, .075, bh - .1, 14), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx + x * (bw / 2 - .02), by, .13);
   for (const y of [-1, 1]) add(inside, new CylinderGeometry(.06, .06, bw - .2, 14).rotateZ(Math.PI / 2), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx, by + y * (bh / 2 - .02), .15);
   const face = slab(bw - .16, bh - .16, .1, .004, 0), fp = face.attributes.position; for (let i = 0; i < fp.count; i++) face.attributes.uv.setXY(i, fp.getX(i) / (bw - .16) + .5, fp.getY(i) / (bh - .16) + .5);
@@ -701,7 +722,11 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(inside,new CylinderGeometry(.082,.082,.04,18).rotateX(Math.PI/2),gold,...port(724,68),.152);
 
   // Stamped SIM cage and the tape over its spring contacts.
-  down([[635,548],[649,535],[773,535],[792,552],[792,728],[636,728]],.2,black,0,.015);
+  // Hollow guide rails: leave a continuous path from the cap to the reader.
+  down([[635,548],[649,535],[773,535],[792,552],[792,728],[636,728]],.009,black,.191,.002);
+  down(box(636,549,651,728),.192,black,0,.004);
+  down(box(777,552,792,728),.192,black,0,.004);
+  down(box(651,537,777,551),.192,black,0,.004);
   down(box(645,545,784,722),.036,tin,.2,.007);
   down(box(657,550,776,661),.015,shell,.236,.003);
   for(let i=0;i<6;i++) {
@@ -763,16 +788,16 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   tag('usbBoard');
   // vibration motor: steel can, black tape with a round code, two gold contacts
   { const [a, b] = lower(555, 559), m = new Group(); m.position.set(a, b, 0); inside.add(tune('motor', m));
-    add(m, slab(.86, .78, .07, .32, .035, 4), steel, 0, 0, .32); add(m, slab(.76, .7, .03, .008, .002, 1), matte({ color: 0x1a1d21, roughness: .8 }), .02, 0, .328);
-    printed(m, .4, .4, .02, .02, .332, (c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.clip(); c.fillStyle = '#c6c9cc'; c.fillRect(0, 0, W, H); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) if (rnd() > .52) { c.fillStyle = '#4c5055'; c.fillRect(i * W / 16, j * H / 16, W / 16, H / 16); } });
-    for (const x of [.17, .35]) { add(m, slab(.16, .2, .02, .04, .008, 2), gold, x, -.47, .12); add(m, new CylinderGeometry(.018, .018, .01, 12).rotateX(Math.PI / 2), black, x, -.47, .122); } }
+    add(m, slab(.76, .745, .07, .32, .035, 4), steel, -.058, 0, .32); add(m, slab(.704, .68, .03, .008, .002, 1), matte({ color: 0x1a1d21, roughness: .8 }), -.054, 0, .328);
+    printed(m, .4, .4, -.054, .02, .332, (c, W, H) => { c.beginPath(); c.arc(W / 2, H / 2, W / 2, 0, 7); c.clip(); c.fillStyle = '#c6c9cc'; c.fillRect(0, 0, W, H); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) if (rnd() > .52) { c.fillStyle = '#4c5055'; c.fillRect(i * W / 16, j * H / 16, W / 16, H / 16); } });
+    for (const x of [.12, .30]) { add(m, slab(.16, .2, .02, .04, .008, 2), gold, x, -.47, .12); add(m, new CylinderGeometry(.018, .018, .01, 12).rotateX(Math.PI / 2), black, x, -.47, .122); } }
 
   tag('motor');
   // ---- USB-C: a folded steel shell with its rubber seal, seen from both sides of the charging board
   { const [a, b] = lower(497, 714), u = new Group(); u.position.set(a, b, .16); inside.add(tune('usb', u));
     const oval = (w, h, hole) => { const s = new Shape(), k = h / 2, x = w / 2 - k; s.absarc(x, 0, k, -Math.PI / 2, Math.PI / 2); s.absarc(-x, 0, k, Math.PI / 2, Math.PI * 1.5); if (hole) { const p = new Path(), q = hole / 2, z = w / 2 - k; p.absarc(z, 0, q, -Math.PI / 2, Math.PI / 2); p.absarc(-z, 0, q, Math.PI / 2, Math.PI * 1.5); s.holes.push(p); } return s; };
     const along = (shape, L) => new ExtrudeGeometry(shape, { depth: L, bevelEnabled: false, curveSegments: 16 }).rotateX(Math.PI / 2);
-    add(u, along(oval(.92, .34, .26), .54), steel, 0, .3, 0); add(u, along(oval(1.02, .39, .34), .055), black, 0, -.237, 0); add(u, new BoxGeometry(.62, .5, .06), matte({ color: 0x0d0e10 }), 0, -.1, 0); for (let i = 0; i < 8; i++) add(u, new BoxGeometry(.03, .16, .066), gold, -.24 + i * .069, -.27, 0);
+    add(u, along(oval(.92, .34, .26), .54), steel, 0, .3, 0); add(u, along(oval(1.02, .39, .34), .34), black, 0, -.237, 0); add(u, new BoxGeometry(.62, .5, .06), matte({ color: 0x0d0e10 }), 0, -.1, 0); for (let i = 0; i < 8; i++) add(u, new BoxGeometry(.03, .16, .066), gold, -.24 + i * .069, -.27, 0);
     add(u,new BoxGeometry(.79,.19,.024),tin,0,.19,.176);
     add(u,new BoxGeometry(.83,.018,.011),steel,0,.09,.188);
     for(let i=0;i<5;i++) add(u,new CylinderGeometry(.018,.018,.009,10).rotateX(Math.PI/2),steel,(i-2)*.065,.195,.189);
@@ -802,7 +827,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   tag('antennaBoard');
   // The white coax stays on the charging board. The black wire below
   // is tethered to the loudspeaker and bows out as the cover lifts.
-  const white = [port(724,68),lower(604,585),lower(622,540),lower(660,516),lower(800,512),
+  const white = [port(724,68),lower(613,585),lower(622,540),lower(660,516),lower(800,512),
     lower(866,505),lower(874,470),[3.5,-4],[3.5,0],[3.5,2.6],[3.47,3.4],
     [3.36,3.98],socketAt('J0300')];
   const line = new CatmullRomCurve3(white.map(([x,y])=>new Vector3(x,y,.19)));
@@ -846,9 +871,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     add(g, solid(box(-3.1, low + .035, -2.72, top - .035), at, .006, .001), pale, 0, 0, .05); add(g, solid(box(left + .03, 2.2, right - .03, 2.6), at, .006, .001), pale, 0, 0, .05); }
   tag('powerCable');
   // Volume flex, glued to the frame. The board lies over its gold pads and touches them with springs (J6101).
-  { const edge = -3.52, V = (x, y) => [edge + (480 - y) / 243 * .5, 3.4 - (x - 332) / 243];
+  { const edge = -3.52, V = (x, y) => [edge + (480 - y) / 243 * (x > 440 ? .135 : .5), 3.4 - (x - 332) / 243];
     const vol = standard({ color: 0x2c2f34, roughness: .5, metalness: .25 });
-    add(seat, solid([[109, 213], [173, 213], [178, 150], [240, 150], [248, 122], [470, 122], [488, 140], [490, 186], [690, 190], [706, 206], [706, 440], [690, 466], [606, 468], [596, 498], [462, 498], [430, 496], [424, 474], [236, 474], [226, 504], [84, 504], [82, 446], [430, 440], [654, 438], [656, 242], [450, 240], [440, 172], [278, 170], [304, 213], [304, 326], [109, 326]], V, .02, .004), vol, 0, 0, .092);
+    add(seat, solid([[109, 213], [173, 213], [178, 150], [240, 150], [248, 122], [388, 122], [445, 122], [470, 122], [488, 140], [490, 186], [690, 190], [706, 206], [706, 440], [690, 466], [606, 468], [596, 498], [462, 498], [430, 496], [424, 474], [236, 474], [226, 504], [84, 504], [82, 446], [430, 440], [654, 438], [656, 242], [450, 240], [445, 172], [388, 172], [278, 170], [304, 213], [304, 326], [109, 326]], V, .02, .004), vol, 0, 0, .092);
     // Three lands beneath the four spring tips, with a shared upper land.
     const [vx,vy]=socketAt('J6101');
     add(seat,new BoxGeometry(.188,.082,.008),gold,vx,vy+.17,.116);
@@ -882,8 +907,8 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // the spring that holds each card, the seal and the cap with the eject hole
   for (const [m, x, z] of [[rearSide, 363, .114], [screenSide, 897, -.022]]) { add(tray, solid([[x - 85, 580], [x - 26, 578], [x - 12, 566], [x + 12, 566], [x + 26, 578], [x + 85, 580], [x + 85, 592], [x - 85, 592]], m, .008, .002), steel, 0, 0, z); add(tray, solid([[x - 20, 540], [x + 20, 540], [x + 26, 556], [x - 26, 556]], m, .03, .004), black, 0, 0, z > 0 ? .062 : .008); }
   const seal = standard({ color: 0xb3262c, roughness: .5 }); add(tray, solid(box(140, 682, 598, 712), rearSide, .18, .03), seal, 0, 0, -.04); add(tray, new CylinderGeometry(.03, .03, .012, 18).rotateX(Math.PI / 2), seal, ...screenSide(790, 674), -.024);
-  const capMat = physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }); add(tray, slab(1.45, .1, .045, .24, .03, 5), capMat, ...rearSide(331, 750), .17);
-  add(tray, new CylinderGeometry(.034, .034, .012, 20), black, rearSide(85, 0)[0], rearSide(0, 770)[1] - .001, .05);
+  const capMat = physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }); add(tray, slab(1.45, .136, .045, .24, .03, 5), capMat, ...rearSide(331, 777), .17);
+  add(tray, new CylinderGeometry(.034, .034, .012, 20), black, rearSide(85, 0)[0], rearSide(0, 797)[1] - .001, .05);
   batchHardware(tray, [steel, black, seal, plastic2, steelBed]);
 
   tag('simTray');
@@ -930,7 +955,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(cover, wrap(solid([[150, 140], [360, 138], [450, 118], [552, 118], [552, 146], [700, 146], [716, 128], [800, 134], [858, 142], [888, 190], [888, 600], [862, 628], [460, 628], [366, 622], [150, 622], [136, 600], [136, 180]], lid, .12, .015, holes), lid, C), standard({ map: plastic, roughness: .56, metalness: .15, bumpMap: grain, bumpScale: .6 }), 0, 0, 0);
   tag('cover');
   // Metal microphone contact and the flash carrier with its separate sensor.
-  add(cover,solid([[294,350],[312,346],[344,350],[344,418],[294,418]],lid,.055,.009),leaf,0,0,.116).userData.part = 'micContact';
+  add(cover,solid([[294,350],[312,346],[344,350],[344,418],[294,418]],lid,.055,.009),leaf,0,0,.12).userData.part = 'micContact';
   add(cover,new CylinderGeometry(.06,.06,.022,24).rotateX(Math.PI/2),leaf,...optics.mic,.174).userData.part = 'micContact';
   add(cover,new CylinderGeometry(.035,.035,.025,24).rotateX(Math.PI/2),barrel,...optics.mic,.177).userData.part = 'micContact';
   add(cover,solid(box(388,205,444,320),lid,.045,.011),steel,0,0,.12);
@@ -964,14 +989,14 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     const way = new CatmullRomCurve3([[930, 323], [1000, 325], [1085, 326], [1114, 334], [1118, 350], [1092, 363], [1010, 363], [976, 373], [976, 391], [1010, 400], [1120, 400], [1158, 396], [1171, 372], [tabX, tabY+45], [tabX, tabY+12]].map(([a, b]) => new Vector3(a, b, 0))), left = [], right = [], n = 90, a = new Vector3(), t = new Vector3();
     for (let i = 0; i <= n; i++) { way.getPoint(i / n, a); way.getTangent(i / n, t); left.push([a.x - t.y * 10, a.y + t.x * 10]); right.push([a.x + t.y * 10, a.y - t.x * 10]); }
     for (let i = 0; i < n; i += 15) cap([...left.slice(i, i + 16), ...right.slice(i, i + 16).reverse()], film, -.05 - i * .00008, .006);
-    add(cover,new BoxGeometry(.282,.49,.034),shell,jx,jy,-.063);
-    pins(cover,'J6200',jx,jy,-.08);
+    add(cover,new BoxGeometry(.282,.49,.084),shell,jx,jy,-.088);
+    pins(cover,'J6200',jx,jy,-.13);
     tag('flash');
     // Two spring lands on the rear of the NFC carrier.
     for(const ref of ['J2200','J2201']){
       const center=socketAt(ref);
-      add(cover,new BoxGeometry(.256,.165,.103),shell,...center,-.0515);
-      add(cover,new BoxGeometry(.23,.14,.009),gold,...center,-.1075);
+      add(cover,new BoxGeometry(.256,.165,.153),shell,...center,-.0765);
+      add(cover,new BoxGeometry(.23,.14,.009),gold,...center,-.1575);
     }
     for (const b of [[740, 385, 828, 466], [858, 376, 896, 466], [1090, 104, 1194, 129], [1197, 142, 1236, 370], [1128, 290, 1150, 318]]) cap(bx(...b), foam, -.05, .036);
     cap(bx(1170, 645, 1194, 738), standard({ color: 0x8d8a83, roughness: 1 }), -.034, .02);
@@ -997,42 +1022,51 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     c.fillStyle = '#e4e6e8'; c.beginPath(); c.roundRect(586, 360, 112, 54, 4); c.fill(); qr(c, 592, 368, 38, 17, '#15171b'); qr(c, 496, 364, 38, 13, '#7d828b'); text(c, 'AAC 2108', 468, 424, 12, '#a2a4aa', 500);
     text(c,'IMEI1',638,378,10,'#212226'); text(c,'•••••••',638,391,9,'#212226'); text(c,'•••••••',638,403,9,'#212226');
   });
-  add(woofer, wrap(solid([[124, 336], [440, 330], [750, 330], [772, 350], [780, 420], [772, 500], [740, 512], [150, 512], [128, 480]], speak, .3, .03), speak, M), standard({ map: speaker, roughness: .5, metalness: .15, bumpMap: grain, bumpScale: .6 }), 0, 0, -.05);
+  add(woofer, wrap(solid([[124, 336], [440, 330], [750, 330], [772, 350], [780, 420], [772, 500], [740, 512], [150, 512], [128, 480]], speak, .044, .009), speak, M), standard({ map: speaker, roughness: .5, metalness: .15, bumpMap: grain, bumpScale: .6 }), 0, 0, .206);
   add(woofer, wrap(solid([[226, 312], [376, 312], [370, 316], [360, 440], [330, 470], [215, 468], [192, 440], [192, 350]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, 0, .26);
   // Keep the graphite tail attached to the top edge as the module lifts.
   const flap = new Group(), seam = speak(226, 314)[1]; flap.position.set(0, seam, .27); woofer.add(flap);
   add(flap, wrap(solid([[242, 190], [404, 190], [404, 300], [376, 314], [226, 314]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, -seam, -.01);
   screws(woofer,[[136,358,nickel],[428,350,nickel],[738,350,nickel],[148,490],
     [342,502],[550,455,nickel],[738,498,nickel]],speak,.27,.115,.46);
+  // Shallow roof over the SIM cage, USB shell, flex and motor. Only
+  // the acoustic cavity and the spring pedestal extend down to the PCB.
   const underSpeaker = (points,material,z,depth) =>
-    add(woofer,solid(points,speak,depth,.003),material,0,0,z);
+    add(woofer,solid(points,speak,depth,.003),material,0,0,z+.256);
   underSpeaker([[131,347],[746,341],[768,362],[769,490],[741,504],[155,504],[137,481]],black,-.066,.015);
   underSpeaker([[171,349],[379,349],[394,374],[408,374],[408,461],[359,461],
     [333,489],[187,489],[172,467]],tin,-.089,.024);
   underSpeaker(box(701,369,738,471),steel,-.086,.02);
   const speakerPads=[79,131].map(y=>port(239,y));
-  for(const [x,y] of speakerPads) add(woofer,new BoxGeometry(.36,.136,.035),gold,x,y,-.085);   // they press on the two springs of the charging board
+  for(const [x,y] of speakerPads){
+    add(woofer,new BoxGeometry(.32,.133,.246),black,x,y,.055);
+    add(woofer,new BoxGeometry(.36,.136,.035),gold,x,y,-.085);
+  }   // they press on the two springs of the charging board
 
 
   // On the underside the metal can sits on the left and a
   // narrow acoustic gasket borders the right-hand screw bosses.
-  underSpeaker(box(177,355,332,480),steel,-.098,.011);
-  underSpeaker(box(250,350,319,376),tin,-.104,.009);
+  add(woofer,solid(box(177,355,332,480),speak,.24,.018),steel,0,0,-.082);
+  underSpeaker(box(250,350,319,376),tin,-.347,.009);
   underSpeaker(box(446,366,689,482),shell,-.08,.016);
   underSpeaker(box(703,374,737,466),tin,-.095,.011);
   for(const [x,y] of [[146,358],[428,350],[738,350],[148,490],[342,497],[738,489],[550,455]]) {
-    add(woofer,new CylinderGeometry(.139,.139,.041,16).rotateX(Math.PI/2),steel,...speak(x,y),-.088);
-    add(woofer,new CylinderGeometry(.089,.089,.042,16).rotateX(Math.PI/2),black,...speak(x,y),-.093);
+    add(woofer,new CylinderGeometry(.139,.139,.041,16).rotateX(Math.PI/2),steel,...speak(x,y),.17);
+    add(woofer,new CylinderGeometry(.089,.089,.042,16).rotateX(Math.PI/2),black,...speak(x,y),.165);
   }
   const mark = add(woofer,new PlaneGeometry(.64,.24),standard({map:canvasTexture(128,48,c=>{
     c.fillStyle='#202229'; c.fillRect(0,0,128,48);
     text(c,'h K8',23,39,40,'#cdcaba',600);
-  })}),...speak(613,378),-.084);
-  mark.rotation.set(Math.PI,0,Math.PI);
+  })}),...speak(613,378),.203);
+  mark.rotation.y=Math.PI;
 
   // Reuse one mesh throughout the motion. Its centreline is expressed
   // in board coordinates, even when the cover fans out less on mobile.
-  const [wireX,wireY] = speak(755,343);
+  // Strain relief at the speaker edge. The cable follows this ferrule
+  // directly, without dropping into a loop behind the glass.
+  const [wireX,wireY]=speak(755,343);
+  add(woofer,new BoxGeometry(.115,.146,.116),shell,wireX,wireY,.126);
+  add(woofer,new CylinderGeometry(.049,.049,.083,12),tin,wireX,wireY+.074,.126);
   const start = new Vector3(...jack,.19), end = new Vector3();
   const route = new CatmullRomCurve3([start,new Vector3(...blackGuide,.19),
     new Vector3(),new Vector3(),new Vector3(),new Vector3(),end]);
@@ -1042,33 +1076,26 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const pos = cableMesh.attributes.position, norms = cableMesh.attributes.normal;
   const center = new Vector3(), tangent = new Vector3(), radial = new Vector3();
   const u = new Vector3(), v = new Vector3();
-  let previousX, previousK;
-  // Open, dashed lines show which spring of the charging board each speaker pad belongs to.
-  const dashes = 16, leads = new InstancedMesh(new BoxGeometry(1, .016, .016), standard({ color: 0xe2b85c, roughness: .4, metalness: .6 }), dashes * 2), ends = speakerPads.map(([x,y])=>[new Vector3(x,y,.147),new Vector3(x,y-cy,-.103)]);
-  leads.frustumCulled = false; leads.raycast = () => {}; leads.userData.part = 'speakerLeads'; inside.add(leads);
-  const dash = new Object3D(), from = new Vector3(), to = new Vector3(), xAxis = new Vector3(1, 0, 0);
+  let previousX, previousY, previousZ, previousK;
   function poseSpeaker(k) {
     const dx = inside.position.x-cover.position.x;
-    if(previousK===k && previousX===dx) return;
+    const dy = cover.position.y-inside.position.y;
+    const dz = (inside.position.z-cover.position.z)/inside.scale.z;
+    if(previousK===k && previousX===dx && previousY===dy && previousZ===dz) return;
+    previousY=dy; previousZ=dz;
     previousX=dx; previousK=k;
     // Lift along the cover normal without turning the lower assembly over.
-    hinge.position.set(0,cy,.25+.19*k-.28*(1-k));
+    hinge.position.set(0,cy,.25+.19*k-.33*(1-k));
     hinge.updateMatrix();
-    end.set(wireX,wireY-cy,0).applyMatrix4(hinge.matrix);
+    end.set(wireX,wireY-cy+.101,.126).applyMatrix4(hinge.matrix);
     end.x+=dx;
-    end.y+=cover.position.y-inside.position.y;
-    end.z+=(inside.position.z-cover.position.z)/inside.scale.z;
-    ends.forEach(([a, b], n) => {
-      to.copy(b).applyMatrix4(hinge.matrix); to.x += dx; to.y += cover.position.y - inside.position.y; to.z += (inside.position.z - cover.position.z) / inside.scale.z;
-      from.copy(a); const length = to.distanceTo(from); dash.quaternion.setFromUnitVectors(xAxis, u.subVectors(to, from).normalize());
-      for (let i = 0; i < dashes; i++) { dash.position.lerpVectors(from, to, (i + .5) / dashes); dash.scale.set(k > .02 ? length / dashes * .55 : 0, 1, 1); dash.updateMatrix(); leads.setMatrixAt(n * dashes + i, dash.matrix); }
-    });
-    leads.visible = k > .02; leads.instanceMatrix.needsUpdate = true;
-    const p=route.points, bow=k*(2.15-.17*dx);
-    p[2].set(3.5+.24*dx,3.0,.19+.24*(end.z-.19));
-    p[3].set(3.57+.72*dx+bow,.5*(end.y+3),.19+.76*(end.z-.19));
-    p[4].set(end.x+.31+bow,end.y+.8-.89*k,end.z);
-    p[5].set(end.x+.22+.46*bow,end.y+.19-.49*k,end.z);
+    end.y+=dy;
+    end.z+=dz;
+    const p=route.points, bow=.12*k;
+    p[2].set(3.57+.12*dx,3.0,.267+.12*(end.z-.376));
+    p[3].set(3.59+.55*dx+bow,.5*(end.y+3),.267+.55*(end.z-.376));
+    p[4].set(end.x+.30*(1-k)-.6*k,end.y+.94,end.z-.109*(1-k)-.09*k);
+    p[5].set(end.x+.26*(1-k)-.12*k,end.y+.32,end.z-.058*(1-k));
     for(let i=0;i<=segments;i++) {
       route.getPoint(i/segments,center);
       route.getTangent(i/segments,tangent);
@@ -1137,7 +1164,8 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     for(const row of rows){
       const [ref,u,v,w,h,angle]=row, [x,y]=map(u,v);
       const p={x,y,w:w*pitch,h:h*pitch,turn:-side*angle*Math.PI/180,side,
-        board:boardName,row,marks,standalone:boardName!=='option' && !spotsOnly.includes(row)};
+        board:boardName,row,marks,unfitted:bare.has(ref)||boardName==='option'||(spotsOnly.includes(row)&&!/^SH|^K/.test(ref)),
+        standalone:!bare.has(ref) && boardName!=='option' && !spotsOnly.includes(row)};
       locations.set(ref,p);
       if(/^(SH|K)/.test(ref))continue;
       const key=boardName+side;
@@ -1189,11 +1217,13 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
   });
   const q = (cx, cy, a) => Array.from({ length: 8 }, (_, i) => [cx + Math.cos(a + i / 7 * Math.PI / 2) * 34, cy + Math.sin(a + i / 7 * Math.PI / 2) * 34]);
   const g = solid([...q(544, 48, -Math.PI / 2), ...q(544, 554, 0), ...q(340, 554, Math.PI / 2), ...q(340, 48, Math.PI)], at, .012, 0); wrap(g, at, X);
-  const back = new Group(); back.rotation.y = Math.PI; back.position.z = .2; front.add(back);
+  const back = new Group(); back.rotation.y = Math.PI; back.position.z = .27; front.add(back);
+  // Keep the display driver and its stiffener between the screen and plate.
+  const driver=new Group(); driver.scale.z=.4; back.add(driver);
   add(back, g, standard({ map, roughness: .62, metalness: .2, studio: .5 }));
 // Flex, stiffener, chips and plug, measured from user2/21 (its lower right part, 1100 pixels wide).
   const P = (x, y) => at(302.5 + x * .275, 360 + y * .275), rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  const put = (points, h, m, z, bevel = .004, holes = []) => add(back, solid(points, P, h, bevel, holes), m, 0, 0, z);
+  const put = (points, h, m, z, bevel = .004, holes = []) => add(driver, solid(points, P, h, bevel, holes), m, 0, 0, z);
   const area = [50, 270, 960, 830];
   const traces = canvasTexture(1820, 1120, c => {
     c.scale(2, 2); c.translate(-50, -270); c.fillStyle = '#cf8a2b'; c.fillRect(50, 270, 910, 560); c.lineWidth = 2.2; c.strokeStyle = '#b06f1b';
@@ -1204,23 +1234,23 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
     c.fillStyle = '#6d6a4e'; for (const r of [[138, 372, 80, 106], [214, 405, 84, 72], [76, 576, 82, 112], [818, 530, 112, 32]]) c.fillRect(...r);
   });
   const amber = physical({ map: traces, roughness: .45, metalness: .2, clearcoat: .5 }), plate = standard({ color: 0xb9b1a6, roughness: .55, metalness: .85, studio: .5 }), dark = standard({ color: 0x141519, roughness: .5 }), copper = standard({ color: 0xb8743c, roughness: .4, metalness: .45 }), foil = standard({ color: 0x4a4636, roughness: .6 }), pale = standard({ color: 0xd9d4c6, roughness: .45, metalness: .5 }), goldPin = standard({ color: 0xe2b85c, roughness: .3, metalness: 1 });
-  add(back, wrap(solid([[105, 285], [322, 285], [328, 425], [440, 440], [560, 425], [690, 395], [700, 325], [915, 320], [920, 505], [945, 520], [945, 672], [885, 672], [800, 640], [795, 520], [230, 600], [150, 680], [115, 750], [58, 750], [58, 350], [100, 345]], P, .018, .003), P, area), amber, 0, 0, .012);
+  add(driver, wrap(solid([[105, 285], [322, 285], [328, 425], [440, 440], [560, 425], [690, 395], [700, 325], [915, 320], [920, 505], [945, 520], [945, 672], [885, 672], [800, 640], [795, 520], [230, 600], [150, 680], [115, 750], [58, 750], [58, 350], [100, 345]], P, .018, .003), P, area), amber, 0, 0, .012);
   put([[800, 640], [885, 668], [955, 672], [955, 730], [905, 760], [880, 815], [646, 815], [645, 792], [745, 725]], .016, dark, .012);
   put([[565, 430], [738, 425], [750, 470], [812, 498], [800, 512], [760, 498], [700, 466], [535, 466]], .01, dark, .031, .002);
   const label = canvasTexture(420, 160, c => { c.fillStyle = '#141519'; c.fillRect(0, 0, 420, 160); c.fillStyle = '#e6e8ea'; c.font = '600 44px "Segoe UI", system-ui, sans-serif'; c.fillText('REV1', 210, 98); c.fillText('HW 2012.1.01', 24, 148); });
-  { const [x0, y0] = P(632, 472), [x1, y1] = P(737, 432); add(back, new PlaneGeometry(x1 - x0, y1 - y0), standard({ map: label, roughness: .5 }), (x0 + x1) / 2, (y0 + y1) / 2, .044); }
+  { const [x0, y0] = P(632, 472), [x1, y1] = P(737, 432); add(driver, new PlaneGeometry(x1 - x0, y1 - y0), standard({ map: label, roughness: .5 }), (x0 + x1) / 2, (y0 + y1) / 2, .044); }
   // metal stiffener with its two rubber feet
   put([[118, 510], [375, 510], [375, 465], [480, 465], [480, 510], [800, 510], [800, 606], [745, 715], [640, 790], [640, 815], [80, 815], [226, 602], [226, 560], [118, 555]], .05, plate, .034, .008);
   for (const [x, y] of [[634, 650], [280, 746]]) put(rect(x - 16, y - 17, x + 16, y + 17), .012, foil, .086, .002);
   // folded touch flex with its two slots, the touch chip and the pads of the glass
   put([[715, 328], [900, 328], [900, 402], [866, 446], [756, 446], [715, 402]], .03, copper, .031, .008); put(rect(745, 338, 872, 372), .03, copper, .058, .008);
-  for (const x of [724, 878]) put(rect(x, 334, x + 12, 396), .008, dark, .064, .001); for (const x of [780, 840]) add(back, new CylinderGeometry(.045, .045, .008, 16).rotateX(Math.PI / 2), foil, ...P(x, 396), .066);
+  for (const x of [724, 878]) put(rect(x, 334, x + 12, 396), .008, dark, .064, .001); for (const x of [780, 840]) add(driver, new CylinderGeometry(.045, .045, .008, 16).rotateX(Math.PI / 2), foil, ...P(x, 396), .066);
   put(rect(862, 568, 934, 640), .07, dark, .031, .006); put(rect(80, 682, 126, 712), .05, dark, .031, .005); put([[752, 688], [776, 684], [770, 716], [748, 722]], .02, copper, .03, .003);
   // small parts around the chips
   const bits = []; for (const [x0, y0, nx, ny] of [[146, 382, 4, 6], [222, 414, 4, 4], [84, 586, 4, 6], [826, 540, 7, 2]]) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if ((i * 7 + j * 3) % 5) bits.push([x0 + 8 + i * 17, y0 + 7 + j * 16, (i + j) % 3]);
-  { const body = new InstancedMesh(new BoxGeometry(.085, .05, .035), standard({ roughness: .5 }), bits.length), o = new Object3D(), ink = new Color(); bits.forEach(([x, y, k], i) => { const [a, b] = P(x, y); o.position.set(a, b, .049); o.rotation.z = k === 1 ? Math.PI / 2 : 0; o.updateMatrix(); body.setMatrixAt(i, o.matrix); body.setColorAt(i, ink.setHex([0xa18467, 0xcfcabb, 0x2a2622][k])); }); back.add(body); }
+  { const body = new InstancedMesh(new BoxGeometry(.085, .05, .035), standard({ roughness: .5 }), bits.length), o = new Object3D(), ink = new Color(); bits.forEach(([x, y, k], i) => { const [a, b] = P(x, y); o.position.set(a, b, .049); o.rotation.z = k === 1 ? Math.PI / 2 : 0; o.updateMatrix(); body.setMatrixAt(i, o.matrix); body.setColorAt(i, ink.setHex([0xa18467, 0xcfcabb, 0x2a2622][k])); }); driver.add(body); }
   // The tail folds through the frame. Its plug meets the socket beside the SIM reader.
-  const hinge = new Group(), [hx, hy] = P(952, 676), T = (x, y) => { const [a, b] = P(x, y); return [a - hx, b - hy]; }; hinge.position.set(hx, hy, .03); back.add(hinge);
+  const hinge = new Group(), [hx, hy] = P(952, 676), T = (x, y) => { const [a, b] = P(x, y); return [a - hx, b - hy]; }; hinge.position.set(hx, hy, .012); back.add(hinge);
   // Two folds let the contact face turn back onto the SIM flex. The
   // connector stays rigid while the short flexible section bends.
   const bridge=new Group(), plug=new Group(), bend=T(1016,676)[0];
@@ -1238,7 +1268,7 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
   for (let i = 0; i < 20; i++) for (const x of [1057, 1077]) end(rect(x - 3.2, 621.32 + i * 5.412, x + 3.2, 623.85 + i * 5.412), .006, goldPin, .081, 0);
   // one mesh per material: every separate mesh is a drawing step, and phones feel them
   for(const g of [bridge,plug]) batchHardware(g,[dark,copper,pale,foil,goldPin]);
-  batchHardware(back,[dark,copper,foil,plate],hinge);
+  batchHardware(driver,[dark,copper,foil,plate]);
   const dx=oledSocket[0]+T(1067,674)[0]-bend-hx;
   const dy=oledSocket[1]-P(1067,674)[1];
   const dz=back.position.z-hinge.position.z+.132*.5+.087;
@@ -1256,7 +1286,7 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
 }
 
 // The aluminium frame, seen from the back (T) and from the display side (F).
-export function buildTray(frame, { canvasTexture, standard, physical, add }) {
+export function buildTray(frame, { canvasTexture, standard, physical, add, place }) {
   let q = 77; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
   // T: photo of the inside. Its plate lies deeper than the screen side, so it looks smaller; the scale comes from three holes seen on both sides.
   const T = (x, y) => [(x - 144) / 33.28, 8.777 - y / 34.17], F = (x, y) => [(x - 151) / 34.8, 8.185 - (y - 10) / 35.3];
@@ -1313,19 +1343,35 @@ export function buildTray(frame, { canvasTexture, standard, physical, add }) {
     c.restore();
   });
   // Everything that goes right through, in the photo of the inside: selfie camera, round window, cable and speaker openings.
-  const through = [disc(144, 43, 7), disc(221.5, 88.5, 9), [[47, 451], [50, 448], [75, 448], [83, 455], [92, 458], [93, 480], [90, 483], [50, 483], [47, 480]], [[195, 439], [198, 437], [245, 436], [249, 440], [249, 461], [246, 464], [198, 464], [195, 461]], [[206, 480], [250, 480], [252, 492], [207, 493]], [[42, 503], [60, 503], [60, 515], [54, 523], [53, 543], [41, 546], [39, 520]], disc(111.5, 509, 8), [[222, 510], [235, 510], [236, 531], [224, 529]], [[173, 501], [187, 501], [186, 508], [175, 508]]];
-  const plate = solid(soft(19, 22, 269, 577, 26), T, .07, .01, through);
+  // Keep every hole inside the outline of the plate: one that crosses it is not cut at all.
+  const through = [disc(144, 43, 7), disc(221.5, 88.5, 9), [[47, 451], [50, 448], [75, 448], [83, 455], [92, 458], [93, 480], [90, 483], [50, 483], [47, 480]], [[195, 439], [198, 437], [245, 436], [249, 440], [249, 461], [246, 464], [198, 464], [195, 461]], [[206, 480], [250, 480], [252, 492], [207, 493]], [[42, 503], [60, 503], [60, 515], [54, 523], [53, 543], [41, 546], [39, 520]], disc(111.5, 509, 8), [[222, 510], [235, 510], [236, 531], [224, 529]], [[173, 501], [187, 501], [186, 508], [175, 508]],soft(241,505,262,552,1)];
+  const plate = solid(soft(22, 24, 266, 575, 23), T, .049, .005, through);
   wrap(plate, T, [12, 11, 274, 590]); { const { position: p, normal: n, uv } = plate.attributes;
     for (let i = 0; i < p.count; i++) n.getZ(i) < -.5 ? uv.setXY(i, (262 + 131 - p.getX(i) * 34.8) / 524, 1 - ((8.185 - p.getY(i)) * 35.3 - 1) / 579) : uv.setX(i, uv.getX(i) / 2); }
-  add(inner, plate, standard({ map, roughness: .5, metalness: .62, studio: .4 }), 0, 0, -.19);
+  add(inner, plate, standard({ map, roughness: .5, metalness: .62, studio: .4 }), 0, 0, -.218);
   const graphite = physical({ color: 0x0c0d10, roughness: .34, metalness: .4, clearcoat: .8, clearcoatRoughness: .1, studio: .16 }), metal = standard({ color: 0xb9bbc0, roughness: .45, metalness: .85, studio: .5 }), dark = standard({ color: 0x15161a, roughness: .55, metalness: .1 }), copper = standard({ color: 0xc98a62, roughness: .42, metalness: 1, studio: .5 });
-  for (const p of [tongue, [[142, 419], [165, 441], [142, 463], [119, 441]]]) add(inner, solid(p, T, .008, .001), graphite, 0, 0, -.118);
+  for (const p of [tongue, [[142, 419], [165, 441], [142, 463], [119, 441]]]) add(inner, solid(p, T, .008, .001), graphite, 0, 0, -.169);
   // raised walls around the battery and the boards, and the pocket of the main camera
-  const wall = (x0, y0, x1, y1, h = .16, m = metal) => add(inner, solid([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T, h, .015), m, 0, 0, -.13);
-  wall(27, 184, 256, 188); wall(27, 496, 258, 500); wall(26, 188, 29.5, 496); wall(254, 188, 257.5, 496); wall(120, 24, 124, 58, .1); wall(158, 24, 161, 62, .1); wall(124, 57, 206, 60, .1);
-  wall(50, 48, 98, 52.5, .14, dark); wall(50, 91, 98, 95.5, .14, dark); wall(50, 48, 54.5, 95, .14, dark); wall(94, 48, 98.5, 95, .14, dark); add(inner, solid(soft(56, 55, 93, 89, 2), T, .03, .006), copper, 0, 0, -.12);
+  const wall = (x0, y0, x1, y1, h = .16, m = metal) => add(inner, solid([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T, h, .008), m, 0, 0, -.17);
+  // Interrupt the ribs at both flex folds and around the cell tabs.
+  wall(33,186,80,189,.14); wall(121,186,245,189,.14);
+  wall(27,493,185,497,.137); wall(232,493,260,497,.137);
+  wall(28,245,31,493); wall(260,194,263,493);
+  wall(120,24,124,58,.08); wall(158,24,161,62,.08); wall(124,57,206,60,.08);
+  wall(50,48,98,52.5,.12,dark); wall(50,91,98,95.5,.12,dark);
+  wall(50,48,54.5,95,.12,dark); wall(94,48,98.5,95,.12,dark);
+  add(inner,solid(soft(56,55,93,89,2),T,.03,.006),copper,0,0,-.169);
 
-  batchHardware(inner,[metal,dark,graphite]);
+  // Frame-side flex underneath the four J6201 spring tips and the
+  // adjacent single contact. Derive the lands from the board footprints.
+  for(const ref of ['J6201','J6202']){
+    const {x,y,w,h}=place(ref), quad=ref==='J6201';
+    const z=quad ? -.04 : -.034;
+    add(inner,new BoxGeometry(w+.025,h+.026,.161+z),dark,x,y,(z-.177)/2);
+    for(const a of quad ? [-.23,.23] : [.2]) for(const b of quad ? [-.4,.4] : [0])
+      add(inner,new BoxGeometry(quad ? .085 : .115,.078,.008),copper,x+a*w,y+b*h,z-.004);
+  }
+  batchHardware(inner,[metal,dark,graphite,copper]);
 
   // The side under the display, from the second photo. The openings of the plate go through every sheet on it.
   const G = (x, y) => { const [a, b] = T(x, y); return [151 - a * 34.8, 10 + (8.185 - b) * 35.3]; }, open = through.map(h => h.map(([x, y]) => G(x, y)));
@@ -1355,7 +1401,10 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
   const clear = clearGlass(canvasTexture);
   const liner = new Group();
   liner.rotation.y = Math.PI;
-  liner.position.z = -.011;
+  // The liner sits on the inner face of the 0.8 mm glass. The camera
+  // locators occupy the last 0.33 mm above the main lens.
+  liner.position.z=.31;
+  liner.scale.z=.16;
   liner.visible = false;
   back.add(liner);
   const xy = (x,y) => [(x-309)/75, (625-y)/75];
@@ -1432,6 +1481,31 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
   put(cut(x,y+33,8),rubber,.067,.018,[],0);
   batchHardware(liner,[rib,rubber,seal,foam]);
   return liner;
+}
+
+// Hollow perimeter. Each opening goes through the actual rail, so the
+// tray, button plungers and USB shell can sit inside it when assembled.
+export function buildRail(frame,W,H,metal,matte,add){
+  const r=1.05, t=.116, x=W/2-r, y=H/2-r, z0=-.31, z1=.27;
+  const at=(a,b)=>[a,b], blocks=[];
+  const slot=(a,b,w,h)=>Array.from({length:26},(_,i)=>{
+    const s=i<13?1:-1, theta=(i%13/12-.5)*Math.PI;
+    return [a+s*((w-h)/2+h*.5*Math.cos(theta)),b+s*h*.5*Math.sin(theta)];
+  });
+  const vents=Array.from({length:6},(_,i)=>slot(1.17+i*.265,.015,.125,.125));
+  const bottom=[slot(-.055,-.08,1.044,.218),slot(-1.962,-.06,1.478,.146),...vents];
+  const buttons=[slot(3.4,.05,2.136,.244),slot(.94,.05,1.468,.246)];
+  for(const s of [-1,1]){
+    const edge=(l,holes)=>solid(box(-l,z0,l,z1),at,t,.006,holes).rotateX(Math.PI/2);
+    blocks.push(edge(x,s<0?bottom:[]).translate(0,s<0?-H/2+t:H/2,0));
+    blocks.push(edge(y,s>0?buttons:[]).rotateZ(Math.PI/2).translate(s>0?W/2-t:-W/2,0,0));
+    for(const v of [-1,1]){
+      const arc=R=>Array.from({length:17},(_,i)=>[s*(x+R*Math.cos(i*Math.PI/32)),v*(y+R*Math.sin(i*Math.PI/32))]);
+      blocks.push(solid([...arc(r),...arc(r-t).reverse()],at,z1-z0,.006).translate(0,0,z0));
+    }
+  }
+  add(frame,mergeGeometries(blocks),metal);
+  add(frame,new BoxGeometry(1.55,.012,.15),matte,1.836,-H/2+t+.006,.015);
 }
 
 // The keys on the right side. They leave the frame sideways when the phone opens.

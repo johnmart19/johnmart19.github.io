@@ -3,9 +3,8 @@ import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32Buf
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
 import { again, buildPhone, feed, studio } from './scene.js';
-import { home, layout } from './tune.js';
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // The symbols used in circuit drawings, for the small parts.
@@ -18,7 +17,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 export async function start(root, base) {
   const $ = q => root.querySelector(q), stage = $('.bench'), canvas = $('canvas'), about = $('.about'), small = $('#small'), tip = $('.tip');
-  const data = await again({ loadAsync: async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); } })(new URL('inside/parts.json', base));
+  const data = await again({ loadAsync: async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); } })(new URL('inside/parts.json'+new URL(import.meta.url).search, base));
 
   keepApart();
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -38,14 +37,7 @@ export async function start(root, base) {
 
   // ---- taking the phone apart
   const state = { view: 'phone', open: 1, side: 1, id: null, ref: null };
-  const spread = open => {
-    const s = (a, b) => smooth(open, a, b), put = (n, k) => { const [x, y, z] = layout.layers[n]; parts[n].position.set(k * x, k * y, k * z); };
-    put('front', s(0, .9)); put('frame', s(.08, .92)); put('inside', s(.2, 1)); put('cover', s(.12, 1)); put('back', s(0, .8));
-    // Allow for the mated socket and flex below the cover at half depth.
-    parts.cover.position.z -= .14*(1-s(.23,1));
-    parts.keys.position.x = s(.45, 1) * 1.15; parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5; parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.pose(s(.1, .9)); phone.updateMatrixWorld(true);
-  };
+  const spread = open => { parts.spread(open); phone.updateMatrixWorld(true); };
   const show = test => { const flat = test('volumeFlat') === 'flat'; volumeFlat.visible = flat; for (const [m, p] of meshes) m.visible = p === 'volumeFlat' ? flat : flat ? false : !!test(p); };
 
   // In the isolated cable preview, lay the black lead beside the white
@@ -61,6 +53,18 @@ export async function start(root, base) {
   const solo = new Group(); scene.add(solo);
   const lines = (points, material) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(points.flat(), 3)); const l = new LineSegments(g, material); l.renderOrder = 50; return l; };
   const outline = p => {
+    // Empty footprints lie on the copper. A raised box obscures the
+    // neighbouring part when the two positions share a solder land.
+    if(p.unfitted){
+      const edges=[], a=p.w/2+.0025,b=p.h/2+.0025;
+      for(const x of [-a,a]) for(const y of [-b,b]){
+        edges.push([x*.38,y,0],[x,y,0],[x,y,0],[x,y*.59,0]);
+      }
+      const mark=lines(edges,line);
+      mark.position.set(p.x,p.y,p.side>0 ? .1065 : -.0065);
+      mark.rotation.z=p.turn;
+      return mark;
+    }
     const g = Math.min(.018, .004 + Math.min(p.w, p.h) * .06), a = p.w / 2 + g, b = p.h / 2 + g, m = Math.min(p.w, p.h), d = (m > .2 ? Math.min(.115, .027 + m * .21) + .02 : Math.min(.072, .012 + m * .58)) + g, c = [[-a, -b], [a, -b], [a, b], [-a, b]], e = [];
     c.forEach(([x, y], n) => { const [u, v] = c[(n + 1) % 4]; e.push([x, y, 0], [u, v, 0], [x, y, d], [u, v, d], [x, y, 0], [x, y, d]); });
     const l = lines(e, line); l.position.set(p.x, p.y, p.side > 0 ? .1 : -d); l.rotation.z = p.turn; return l;
@@ -184,6 +188,12 @@ export async function start(root, base) {
       note.innerHTML='<h3>'+ref+' · '+boardLocation(p)+'</h3><p class="refs">'+
         links.map(key=>'<a href="#'+key+'">'+esc(data.entries[key].title)+'</a>').join('')+'</p>';
       article.querySelector('h2').after(note);
+    }
+    const partners=data.shared?.[ref];
+    if(partners){
+      const links=partners.map(r=>'<a href="#'+r+'">'+r+'</a>').join(' ');
+      small.querySelector('figure').insertAdjacentHTML('beforebegin',
+        '<p class="refs">Fitted on the shared pad '+links+'</p>');
     }
     about.scrollTop = 0;
     for (const a of root.querySelectorAll('.index a')) { const on = a.hash === `#${state.id ?? ref}`; if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }

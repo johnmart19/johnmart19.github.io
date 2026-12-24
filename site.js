@@ -22,14 +22,14 @@ const lab = document.querySelector('.lab');
 if (lab && document.documentElement.classList.contains('has3d')) {
   const base = new URL('.', document.currentScript?.src ?? location.href).href;
   const linked = lab.querySelector('.about article.first');
-  import(base + 'explore.js')
+  import(base + 'explore.js' + new URL(document.currentScript.src).search)
     .then(({ start }) => start(lab, base))
     .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); lab.querySelector('#welcome').hidden = false; for (const a of lab.querySelectorAll('.about article')) a.hidden = a.id === 'small'; linked?.scrollIntoView(); });
 }
 const stage = document.querySelector('.stage');
 if (stage && document.documentElement.classList.contains('has3d')) {
   const base = new URL('.', document.currentScript?.src ?? location.href).href;
-  import(base + 'scene.js')
+  import(base + 'scene.js' + new URL(document.currentScript.src).search)
     .then(({ start }) => start(stage, [...document.querySelectorAll('.chapter')], base))
     .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); });
 }
