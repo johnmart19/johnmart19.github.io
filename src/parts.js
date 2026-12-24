@@ -545,7 +545,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   const bw = 6.6, bh = 8.5, bx = .1, by = -1.3;
   add(inside, slab(bw, bh, .16, .5, .1, 4), standard({ color: 0x1a1b1f, roughness: .42, metalness: .35, bumpMap: grain, bumpScale: .3 }), bx, by, .24);
   add(inside, slab(bw - .12, .22, .06, .237, .04, 3), standard({ color: 0x101114, roughness: .3, metalness: .4 }), bx, by + bh / 2 + .075, -.012);
-  for (const x of [-1, 1]) add(inside, new CylinderGeometry(.075, .075, bh - .1, 14), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx + x * (bw / 2 - .02), by, .13);
+  for (const x of [-1, 1]) add(inside, new CylinderGeometry(.07, .07, bh - .1, 14), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx + x * (bw / 2 - .02), by, .13);
   for (const y of [-1, 1]) add(inside, new CylinderGeometry(.06, .06, bw - .2, 14).rotateZ(Math.PI / 2), standard({ color: 0x141518, roughness: .3, metalness: .45 }), bx, by + y * (bh / 2 - .02), .15);
   const face = slab(bw - .16, bh - .16, .1, .004, 0), fp = face.attributes.position; for (let i = 0; i < fp.count; i++) face.attributes.uv.setXY(i, fp.getX(i) / (bw - .16) + .5, fp.getY(i) / (bh - .16) + .5);
   add(inside, face, physical({ map: images.battery, roughness: .5, metalness: .1, clearcoat: .35, clearcoatRoughness: .32, bumpMap: grain, bumpScale: .15, studio: .7 }), bx, by, .246);
@@ -906,7 +906,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(tray, wrap(solid(box(182, 62, 543, 556), rearSide, .006, .001, windows2), rearSide, sheetArea), steelBed, 0, 0, .05);
   add(tray, wrap(solid(box(716, 62, 1077, 556), screenSide, .006, .001, windows2.map(flip)), screenSide, sheetArea), steelBed, 0, 0, .044);
   // the spring that holds each card, the seal and the cap with the eject hole
-  for (const [m, x, z] of [[rearSide, 363, .114], [screenSide, 897, -.022]]) { add(tray, solid([[x - 85, 580], [x - 26, 578], [x - 12, 566], [x + 12, 566], [x + 26, 578], [x + 85, 580], [x + 85, 592], [x - 85, 592]], m, .008, .002), steel, 0, 0, z); add(tray, solid([[x - 20, 540], [x + 20, 540], [x + 26, 556], [x - 26, 556]], m, .03, .004), black, 0, 0, z > 0 ? .062 : .008); }
+  for (const [m, x, z] of [[rearSide, 363, .1155], [screenSide, 897, -.0235]]) { add(tray, solid([[x - 85, 580], [x - 26, 578], [x - 12, 566], [x + 12, 566], [x + 26, 578], [x + 85, 580], [x + 85, 592], [x - 85, 592]], m, .008, .002), steel, 0, 0, z); add(tray, solid([[x - 20, 540], [x + 20, 540], [x + 26, 556], [x - 26, 556]], m, .03, .004), black, 0, 0, z > 0 ? .062 : .008); }
   const seal = standard({ color: 0xb3262c, roughness: .5 }); add(tray, solid(box(140, 682, 598, 712), rearSide, .18, .03), seal, 0, 0, -.04); add(tray, new CylinderGeometry(.03, .03, .012, 18).rotateX(Math.PI / 2), seal, ...screenSide(790, 674), -.024);
   const capMat = physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }); add(tray, slab(1.45, .136, .045, .24, .03, 5), capMat, ...rearSide(331, 777), .17);
   add(tray, new CylinderGeometry(.034, .034, .012, 20), black, rearSide(85, 0)[0], rearSide(0, 797)[1] - .001, .05);
@@ -1220,7 +1220,7 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
   const g = solid([...q(544, 48, -Math.PI / 2), ...q(544, 554, 0), ...q(340, 554, Math.PI / 2), ...q(340, 48, Math.PI)], at, .012, 0); wrap(g, at, X);
   const back = new Group(); back.rotation.y = Math.PI; back.position.z = .27; front.add(back);
   // Keep the display driver and its stiffener between the screen and plate.
-  const driver=new Group(); driver.scale.z=.4; back.add(driver);
+  const driver=new Group(); driver.scale.z=.4; driver.position.z=.005; back.add(driver); // clear of the glass: level faces flicker
   add(back, g, standard({ map, roughness: .62, metalness: .2, studio: .5 }));
 // Flex, stiffener, chips and plug, measured from user2/21 (its lower right part, 1100 pixels wide).
   const P = (x, y) => at(302.5 + x * .275, 360 + y * .275), rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -1401,7 +1401,7 @@ export const clearGlass = canvasTexture => {
   const map = canvasTexture(128, 128, c => { c.clearRect(0, 0, 128, 128); c.fillStyle = 'rgba(190,205,225,.07)'; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(225,235,250,.2)'; c.beginPath(); c.moveTo(22, 128); c.lineTo(74, 0); c.lineTo(96, 0); c.lineTo(44, 128); c.fill(); });
   return new MeshBasicMaterial({ map, transparent: true, blending: NoBlending, premultipliedAlpha: true, toneMapped: false });
 };
-export function buildLiner(back, { canvasTexture, standard, add, grain }) {
+export function buildLiner(back, { canvasTexture, standard, add, grain, window: glass }) {
   const clear = clearGlass(canvasTexture);
   const liner = new Group();
   liner.rotation.y = Math.PI;
@@ -1416,9 +1416,9 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
     const t = Math.PI * (a+(b-a)*i/n);
     return [x+r*Math.cos(t), y+r*Math.sin(t)];
   });
-  const rect = (x,y,X,Y,r) => [
-    ...arc(x+r,y+r,r,1,1.5), ...arc(X-r,y+r,r,1.5,2),
-    ...arc(X-r,Y-r,r,0,.5), ...arc(x+r,Y-r,r,.5,1)
+  const rect = (x,y,X,Y,r,n=8) => [
+    ...arc(x+r,y+r,r,1,1.5,n), ...arc(X-r,y+r,r,1.5,2,n),
+    ...arc(X-r,Y-r,r,0,.5,n), ...arc(x+r,Y-r,r,.5,1,n)
   ];
   const cut = (x,y,r=11.5) => arc(x,y,r,0,1.9,19);
   const put = (shape, mat, z, depth, holes=[], bevel=.002) =>
@@ -1445,8 +1445,11 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
       c.beginPath(); c.roundRect(x,y,w,h,6); c.fill();
     }
   });
+  // The opening for the camera glass, and the outline of the glass that fits in it.
+  const frame = (w,h,r) => { const x=309-glass.x*75, y=625-glass.y*75; return rect(x-w*37.5,y-h*37.5,x+w*37.5,y+h*37.5,r*75,22); };
+  const opening = frame(glass.w,glass.h,glass.r);
   const base = rect(42,30,575,1220,55);
-  add(liner,wrap(solid(base,xy,.009,0),xy,[0,0,620,1250]),
+  add(liner,wrap(solid(base,xy,.009,0,[opening]),xy,[0,0,620,1250]),
     standard({map:paint,roughness:.78,studio:.2}));
   put(rect(39,27,578,1223,58),rubber,.005,.022,[rect(52,41,565,1209,41)],0);
 
@@ -1459,30 +1462,34 @@ export function buildLiner(back, { canvasTexture, standard, add, grain }) {
   put(box(137,922,481,1071),standard({color:0x555d4b,roughness:.81,bumpMap:grain,bumpScale:.4}),
     .01,.033,[194,340,432].map(x=>cut(x,1003)),.003);
 
-  // White seal, dark carrier, three clear windows and their moulded locating clips.
-  put(rect(312,36,554,390,75),seal,.01,.02,[],0);
-  put(rect(319,41,551,385,70),rubber,.03,.035,[],0);
-  put(rect(412,72,519,352,45),rib,.065,.014,[],0);
+  // White seal round the opening. The dark carrier inside it belongs to the camera glass, with
+  // three clear windows and their moulded locating clips.
+  put(rect(312,36,554,390,75,22),seal,.01,.028,[opening],0);
+  const carrier = new Group(); carrier.userData.part='cam'; liner.add(carrier);
+  const hold = (shape, mat, z, depth, holes=[], bevel=.002) =>
+    add(carrier,solid(shape,xy,depth,bevel,holes),mat,0,0,z);
+  hold(frame(2.74,4.25,.915),rubber,.004,.061,[],0);
+  hold(rect(412,72,519,352,45),rib,.065,.014,[],0);
   for (const [name,size,round] of [['main',42,false],['wide',30,true],['macro',30,false]]) {
     const [a,b] = optics[name], x=309-a*75, y=625-b*75;
     const window = r => round ? cut(x,y,r) : rect(x-r,y-r,x+r,y+r,9);
     // a foam frame around a round, clear opening
     const r = size * (round ? .7 : name === 'main' ? .55 : .53);
-    put(window(size),foam,.08,.018,[cut(x,y,r)],0);
-    add(liner,wrap(solid(arc(x,y,r+1,0,2,40),xy,.004,0),xy,[x-r,y-r,x+r,y+r]),clear,0,0,.086);
-    put(window(size+5),rib,.078,.086,[window(size)],.003);
+    hold(window(size),foam,.08,.018,[cut(x,y,r)],0);
+    add(carrier,wrap(solid(arc(x,y,r+1,0,2,40),xy,.004,0),xy,[x-r,y-r,x+r,y+r]),clear,0,0,.086);
+    hold(window(size+5),rib,.078,.086,[window(size)],.003);
     for (const sign of [-1,1]) for(const k of [-.57,.57]) {
       const h = size+4, d=k*size;
-      put(box(x+d-4,y+sign*h-3,x+d+4,y+sign*h+3),rubber,.16,.045);
-      if (!round) put(box(x+sign*h-3,y+d-4,x+sign*h+3,y+d+4),rubber,.16,.045);
+      hold(box(x+d-4,y+sign*h-3,x+d+4,y+sign*h+3),rubber,.16,.045);
+      if (!round) hold(box(x+sign*h-3,y+d-4,x+sign*h+3,y+d+4),rubber,.16,.045);
     }
   }
   const [mx,my]=optics.mic, u=309-mx*75, v=625-my*75;
-  put(box(u-12,v-12,u+12,v+12),foam,.08,.038,[cut(u,v,6)],0);
+  hold(box(u-12,v-12,u+12,v+12),foam,.08,.038,[cut(u,v,6)],0);
   const [fx,fy]=optics.flash, x=309-fx*75, y=625-fy*75;
-  put(rect(x-20,y-31,x+20,y+55,6),rib,.065,.04,[rect(x-12,y-24,x+12,y+46,10)],0);
-  add(liner,wrap(solid(rect(x-10,y-21,x+10,y+21,9),xy,.004,0),xy,[x-10,y-21,x+10,y+21]),clear,0,0,.086);
-  put(cut(x,y+33,8),rubber,.067,.018,[],0);
+  hold(rect(x-20,y-31,x+20,y+55,6),rib,.065,.04,[rect(x-12,y-24,x+12,y+46,10)],0);
+  add(carrier,wrap(solid(rect(x-10,y-21,x+10,y+21,9),xy,.004,0),xy,[x-10,y-21,x+10,y+21]),clear,0,0,.086);
+  hold(cut(x,y+33,8),rubber,.067,.018,[],0);
   batchHardware(liner,[rib,rubber,seal,foam]);
   return liner;
 }

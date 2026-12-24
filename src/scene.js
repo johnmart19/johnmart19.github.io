@@ -1,12 +1,12 @@
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color,
+  ACESFilmicToneMapping, AdditiveBlending, Path, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color,
   CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, MathUtils, Mesh,
   MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PCFShadowMap, PMREMGenerator,
   PointLight, Points, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader,
   Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { optics, paintGlass, buildInside, buildRail, buildKeys, buildLiner, buildPanel, buildTray, clearGlass } from './parts.js';
+import { optics, paintGlass, buildInside, buildRail, buildKeys, buildLiner, buildPanel, buildTray } from './parts.js';
 import { home, layout, tune, tuned } from './tune.js';
 
 // One unit is 10 mm. The POCO F3 is 76.4 x 163.7 x 7.8 mm.
@@ -36,10 +36,16 @@ const scooped = (w, h, r) => {
 };
 const slab = (w, h, r, depth, bevel, segments = 5, hole, scoop) => {
   const shape = (scoop ? scooped : rounded)(w - bevel * 2, h - bevel * 2, Math.max(r - bevel, .01));
-  if (hole) shape.holes.push(rounded(hole[0], hole[1], hole[2]));
+  if (hole) shape.holes.push(new Path(rounded(hole.w, hole.h, hole.r).getPoints(14).map(p => p.set(p.x + hole.x, p.y + hole.y))));
   const lip = Math.min(bevel, depth / 2 - .001);
   const g = new ExtrudeGeometry(shape, { depth: depth - lip * 2, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: lip, bevelSegments: segments, curveSegments: w < 3 ? (w < 1 ? 5 : 14) : (segments > 5 ? 40 : 20) });
   g.translate(0, 0, lip - depth);
+  // the outer edge is round, the edge of the hole is cut straight
+  if (hole) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) - hole.x, y = p.getY(i) - hole.y, a = Math.abs(x) - hole.w / 2 + hole.r, b = Math.abs(y) - hole.h / 2 + hole.r;
+    if (Math.abs(x) > hole.w / 2 || Math.abs(y) > hole.h / 2) continue;
+    if (a > 0 && b > 0) { const l = Math.hypot(a, b); if (l < hole.r) p.setXY(i, hole.x + Math.sign(x) * (hole.w / 2 - hole.r + a / l * hole.r), hole.y + Math.sign(y) * (hole.h / 2 - hole.r + b / l * hole.r)); }
+    else if (a > b) p.setX(i, hole.x + Math.sign(x) * hole.w / 2); else p.setY(i, hole.y + Math.sign(y) * hole.h / 2); } }
   if (segments < 4) return g;
   // round the edges, but keep the large faces perfectly flat
   const o = toCreasedNormals(g, .75), p = o.attributes.position, n = o.attributes.normal;
@@ -178,11 +184,13 @@ function buildPhone(env, art) {
 
   // back, built facing +z and then turned around
   const back = layer('back'); back.rotation.y = Math.PI;
-  add(back, slab(W - .05, H - .05, 1.02, .08, .063, 10, null, true), glassBack, 0, 0, .39);
+  // The opening for the camera glass, measured in user2/18. The glass is let into it, down to the inner face.
+  const window = { x: -1.715, y: 5.454, w: 2.8, h: 4.31, r: .945 };
+  add(back, slab(W - .05, H - .05, 1.02, .08, .063, 10, window, true), glassBack, 0, 0, .39);
   add(back, new PlaneGeometry(W, H), standard({ map: art.back, transparent: true, depthWrite: false, roughness: .3, metalness: .35, color: 0xffffff, emissive: 0x2a2d33, emissiveMap: art.back, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, .3925);
 
-  parts.liner = buildLiner(back, { canvasTexture, standard, add, grain });
-  const cam = new Group(); cam.position.set(-1.715, 5.454, .385); back.add(cam); parts.cam = tune('cameraBlock', cam);
+  parts.liner = buildLiner(back, { canvasTexture, standard, add, grain, window });
+  const cam = new Group(); cam.position.set(window.x, window.y, .385); back.add(cam); parts.cam = tune('cameraBlock', cam);
   const at = (x, y) => [(x - 274.5) / 120.4, (345 - y) / 120.4];
   const axis = name => [optics[name][0] - cam.position.x, optics[name][1] - cam.position.y];
   const gradient = (top, bottom) => canvasTexture(64, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, w * .6, h); g.addColorStop(0, top); g.addColorStop(.42, bottom); g.addColorStop(1, bottom); c.fillStyle = g; c.fillRect(0, 0, w, h); });
@@ -190,7 +198,7 @@ function buildPhone(env, art) {
   const gloss = (map, studio) => physical({ map, roughness: 1, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: .008, envMapIntensity: .7, studio });
   const outline = (w, h, r, t, color) => { const s = rounded(w, h, r); s.holes.push(rounded(w - t * 2, h - t * 2, r - t)); return new Mesh(new ShapeGeometry(s, 48), standard({ color, roughness: .3, metalness: 1, studio: .7 })); };
   const plate = (w, h, r, depth, bevel, map, x, y, z, studio, edge) => { add(cam, fitted(slab(w, h, r, depth, bevel, 8), w, h), gloss(map, studio), x, y, z); const o = outline(w - bevel * .7, h - bevel * .7, r - bevel * .35, .026, edge); o.position.set(x, y, z + .0012); cam.add(o); };
-  plate(2.77, 4.28, .93, .07, .03, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x6b6e74);
+  plate(2.77, 4.28, .93, .148, .03, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x6b6e74);
   plate(1.71, 4.04, .855, .1, .04, gradient('#2c2e32', '#070809'), ...at(231, 343.5), .15, .14, 0x6b6e74);
   // 48MP AI TRIPLE CAMERA
   const strip = canvasTexture(128, 1024, (c, w, h) => { c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillStyle = '#eceef1'; c.save(); c.translate(-500, 0); c.scale(1.22, 1); c.font = '700 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('48MP', 0, 0); c.restore(); c.font = '400 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('AI TRIPLE CAMERA', -215, 0, 700); });
@@ -225,12 +233,6 @@ function buildPhone(env, art) {
   parts.wide = lens('wide',.27,.48);
   parts.macro = lens('macro',.699,.26);
   // microphone behind a round mesh
-  // The inner face: black print with clear openings, sized from a photo. Only worth drawing when the glass is shown alone.
-  const inner = cam.inner = new Group(); inner.visible = false; cam.add(inner);
-  { const clear = clearGlass(canvasTexture), rim = standard({ color: 0x15171b, roughness: .5, metalness: .4 });
-    const pane = (shape, edge, x, y) => { const a = add(inner, new ShapeGeometry(edge, 40), rim, x, y, -.0265), g = new ShapeGeometry(shape, 40), b = add(inner, g, clear, x, y, -.028); { g.computeBoundingBox(); const q = g.boundingBox, w = q.max.x - q.min.x, h = q.max.y - q.min.y; fitted(g, w, h); } a.rotation.y = b.rotation.y = Math.PI; };
-    for (const [name, d] of [['main', .95], ['wide', .58], ['macro', .84], ['mic', .2]]) pane(rounded(d, d, d / 2), rounded(d + .1, d + .1, d / 2 + .05), ...axis(name));
-    pane(rounded(.24, .56, .12), rounded(.34, .66, .17), ...axis('flash')); }
   const mic = new Group(); mic.position.set(...axis('mic'), .151); cam.add(mic);
   add(mic, new CircleGeometry(.262, 64), gloss(canvasTexture(384, 384, (c, w) => { const m = w / 2; c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, w, w); const l = c.createLinearGradient(0, 0, w, w); l.addColorStop(0, '#34363a'); l.addColorStop(1, '#0a0b0c'); c.fillStyle = l; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(m, m, m * .94, 0, 7); c.fill(); c.strokeStyle = '#26282c'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, m * .6, 0, 7); c.stroke(); c.save(); c.beginPath(); c.arc(m, m, m * .52, 0, 7); c.clip(); c.fillStyle = '#85888d'; c.fillRect(0, 0, w, w); c.fillStyle = '#050506'; for (let i = 0; i < 24; i++) for (let j = 0; j < 27; j++) { c.beginPath(); c.arc(i * 17 + (j % 2) * 8.5, j * 15, 6.6, 0, 7); c.fill(); } c.restore(); }), .2), 0, 0, .002);
 

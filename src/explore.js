@@ -102,7 +102,7 @@ export async function start(root, base) {
     for(const [m,x] of darkLead) m.position.x=x+(view==='alone' && id==='coax'?1.35:0);
     const board=place(ref)?.board ?? ({antennaboard:'antenna',usbboard:'usb'})[id] ?? 'main';
     const boardPart={main:'board',antenna:'antennaBoard',usb:'usbBoard'}[board];
-    clear(); if(option) option.visible=false; phone.visible = true; parts.cam.inner.visible = view === 'alone' && id === 'cameraglass'; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
+    clear(); if(option) option.visible=false; phone.visible = true; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
     if (view === 'phone') { spread(state.open); show(p => p !== 'volumeFlat'); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
     else if (view === 'board') {
       spread(1);
