@@ -150,10 +150,12 @@ export async function start(root, base) {
       if(one){
         phone.visible=false;
         const n=p.side>0?-1:1;
-        solo.rotation.y=n<0?Math.PI:0;
-        const k = 3 / Math.max(p.w, p.h); one.scale.setScalar(k); solo.add(one); const w = p.w * k / 2, h = p.h * k / 2, g = .47, e = .105;
-        solo.add(lines([[-w, -h - g, 0], [w, -h - g, 0], [-w, -h - g - e, 0], [-w, -h - g + e, 0], [w, -h - g - e, 0], [w, -h - g + e, 0], [w + g, -h, 0], [w + g, h, 0], [w + g - e, -h, 0], [w + g + e, -h, 0], [w + g - e, h, 0], [w + g + e, h, 0]], rule));
-        anchors.push([new Vector3(0, -h - g, 0), `${(p.w * 10).toFixed(p.w < .1 ? 2 : 1)} mm`], [new Vector3(n*(w + g), 0, 0), `${(p.h * 10).toFixed(p.h < .1 ? 2 : 1)} mm`]);
+        const k = 3 / Math.max(p.w, p.h); one.scale.setScalar(k); solo.add(one); solo.rotation.y = 0; solo.updateMatrixWorld(true);
+        // The size lines lie level with the top face: at board level a tall part would cover them.
+        const top = new Box3().setFromObject(one).max.z; solo.rotation.y = n < 0 ? Math.PI : 0;
+        const w = p.w * k / 2, h = p.h * k / 2, g = .47, e = .105;
+        solo.add(lines([[-w, -h - g, top], [w, -h - g, top], [-w, -h - g - e, top], [-w, -h - g + e, top], [w, -h - g - e, top], [w, -h - g + e, top], [w + g, -h, top], [w + g, h, top], [w + g - e, -h, top], [w + g + e, -h, top], [w + g - e, h, top], [w + g + e, h, top]], rule));
+        anchors.push([new Vector3(0, -h - g, n * top), `${(p.w * 10).toFixed(p.w < .1 ? 2 : 1)} mm`], [new Vector3(n*(w + g), 0, n * top), `${(p.h * 10).toFixed(p.h < .1 ? 2 : 1)} mm`]);
         fit(new Box3().setFromObject(solo), new Vector3(-n*.12, -.18, n), .72);
       }
     }

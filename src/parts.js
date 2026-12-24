@@ -404,11 +404,12 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
     [562,332],[560,328],[554,328],[551,332],[545,332]];
   add(inside,solid(flange,board,.017,.003,[[570,322],[598,311],[626,311],[651,322]]
     .map(([x,y])=>bore(x,y,5))),steel,0,0,.245);
-  // Two steel ears with green screws hold it to the frame, underneath the motherboard.
-  for (const [x,y] of [[556.4,358],[698,344]]) add(inside,solid(bore(x,y,15),board,.02,.004,[bore(x,y,7)]),steel,0,0,-.09);
-  add(inside,solid(box(547,318,566,345),board,.02,.004),steel,0,0,-.09); add(inside,solid(box(676,336,686,353),board,.02,.004),steel,0,0,-.09);
+  // Two steel ears with green screws hold it to the frame, underneath the motherboard. The right one sits
+  // where the shield above it curves round its screw.
+  for (const [x,y] of [[556.4,358],[692,344]]) add(inside,solid(bore(x,y,15),board,.02,.004,[bore(x,y,7)]),steel,0,0,-.102);
+  add(inside,solid(box(547,318,566,345),board,.02,.004),steel,0,0,-.102); add(inside,solid(box(674,336,683,353),board,.02,.004),steel,0,0,-.102);
   const loose0 = inside.children.length;
-  screws(inside,[[556.4,358,jade],[698,344,jade]],board,-.045,.1);
+  screws(inside,[[556.4,358,jade],[692,344,jade]],board,-.045,.1);
   for (const o of inside.children.slice(loose0)) o.userData.part = 'earScrews';
   // Its mouth: a rounded metal rim around four openings, with a foam seal.
   const rounded = (x0,y0,x1,y1,r) => [[x1-r,y1-r,0],[x0+r,y1-r,1],[x0+r,y0+r,2],[x1-r,y0+r,3]].flatMap(([a,b,k]) => Array.from({length:7},(_,i)=>[a+r*Math.cos((k+i/6)*Math.PI/2),b+r*Math.sin((k+i/6)*Math.PI/2)]));
@@ -873,7 +874,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // Volume flex, glued to the frame. The board lies over its gold pads and touches them with springs (J6101).
   { const edge = -3.52, V = (x, y) => [edge + (480 - y) / 243 * (x > 440 ? .135 : .5), 3.4 - (x - 332) / 243];
     const vol = standard({ color: 0x2c2f34, roughness: .5, metalness: .25 });
-    add(seat, solid([[109, 213], [173, 213], [178, 150], [240, 150], [248, 122], [388, 122], [445, 122], [470, 122], [488, 140], [490, 186], [690, 190], [706, 206], [706, 440], [690, 466], [606, 468], [596, 498], [462, 498], [430, 496], [424, 474], [236, 474], [226, 504], [84, 504], [82, 446], [430, 440], [654, 438], [656, 242], [450, 240], [445, 172], [388, 172], [278, 170], [304, 213], [304, 326], [109, 326]], V, .02, .004), vol, 0, 0, .092);
+    add(seat, solid([[109, 213], [173, 213], [178, 150], [240, 150], [248, 122], [380.6, 122], [396.4, 324], [445, 122], [470, 122], [488, 140], [490, 186], [690, 190], [706, 206], [706, 440], [690, 466], [606, 468], [596, 498], [462, 498], [430, 496], [424, 474], [236, 474], [226, 504], [84, 504], [82, 446], [430, 440], [654, 438], [656, 242], [450, 240], [445, 172], [380.6, 339], [368.5, 172], [278, 170], [304, 213], [304, 326], [109, 326]], V, .02, .004), vol, 0, 0, .092);
     // Three lands beneath the four spring tips, with a shared upper land.
     const [vx,vy]=socketAt('J6101');
     add(seat,new BoxGeometry(.188,.082,.008),gold,vx,vy+.17,.116);
@@ -1273,13 +1274,16 @@ export function buildPanel(front, { canvasTexture, standard, physical, add }) {
   const dy=oledSocket[1]-P(1067,674)[1];
   const dz=back.position.z-hinge.position.z+.132*.5+.087;
   const folded=-Math.atan2(dz,dx), length=Math.hypot(dx,dz);
-  hinge.pose=k=>{
-    const angle=folded+(-.3-folded)*k;
-    const l=length+(bend-length)*k;
+  // up: the plug swings off its socket until flex and plug stand upright, narrow enough for the
+  // opening of the frame. flat: the free tail unfolds beside the screen.
+  const upright=-1.26;
+  hinge.pose=(up,flat=0)=>{
+    const angle=folded+(upright-folded)*up+(-.3-upright)*flat;
+    const l=length+(bend-length)*up;
     bridge.rotation.y=angle;
     bridge.scale.x=l/bend;
-    plug.position.set(l*Math.cos(angle),dy*(1-k),-l*Math.sin(angle));
-    plug.rotation.y=-Math.PI+(Math.PI-.3)*k;
+    plug.position.set(l*Math.cos(angle),dy*(1-up),-l*Math.sin(angle));
+    plug.rotation.y=-Math.PI+Math.PI/2*up+(Math.PI/2-.3)*flat;
   };
   hinge.pose(0);
   return hinge;
@@ -1353,8 +1357,8 @@ export function buildTray(frame, { canvasTexture, standard, physical, add, place
   for (const p of [tongue, [[142, 419], [165, 441], [142, 463], [119, 441]]]) add(inner, solid(p, T, .008, .001), graphite, 0, 0, -.169);
   // raised walls around the battery and the boards, and the pocket of the main camera
   const wall = (x0, y0, x1, y1, h = .16, m = metal) => add(inner, solid([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], T, h, .008), m, 0, 0, -.17);
-  // Interrupt the ribs at both flex folds and around the cell tabs.
-  wall(33,186,80,189,.14); wall(121,186,245,189,.14);
+  // Interrupt the ribs at the volume flex, at both flex folds and around the cell tabs.
+  wall(33,186,42,189,.14); wall(52.5,186,80,189,.14); wall(121,186,245,189,.14);
   wall(27,493,185,497,.137); wall(232,493,260,497,.137);
   wall(28,245,31,493); wall(260,194,263,493);
   wall(120,24,124,58,.08); wall(158,24,161,62,.08); wall(124,57,206,60,.08);

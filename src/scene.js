@@ -236,22 +236,24 @@ function buildPhone(env, art) {
 
 
   parts.tray = tray;
-  // Share the same assembly path in the scroll scene and the inspector.
-  // Unseat the plug and withdraw the tray before separating the layers.
+  // Share the same assembly path in the scroll scene and the inspector, in the order of a real teardown:
+  // the tray and the back leave first, then the screen's plug swings off its socket and stands up,
+  // and only then the screen moves away, pulling its tail through the opening of the frame.
   parts.spread = (open,fan=1) => {
     const step=(a,b)=>smooth(open,a,b);
-    const gap=step(.17,.92), slide=step(.396,1), lift=step(.25,1);
-    for(const name of ['front','frame','inside','cover','back']){
+    const rear=step(.06,.86), fore=step(.32,.94), lift=step(.34,1);
+    const aside=step(.36,1), clear=step(.5,1);
+    for(const [name,gap,slide] of [['front',fore,clear],['frame',fore,clear],['inside',fore,aside],['cover',rear,aside],['back',rear,aside]]){
       const [x,y,z]=layout.layers[name];
       parts[name].position.set(x*fan*slide,y*slide,z*gap);
     }
     parts.cover.position.z-=.165*(1-lift);
     parts.inside.scale.z=parts.cover.scale.z=parts.seat.scale.z=.5+.5*lift;
     parts.keys.position.x=step(.35,.95)*1.15;
-    parts.tray.position.y=home(tray).y-2.12*step(.08,.24);
-    parts.back.rotation.y=Math.PI-.2*slide;
+    parts.tray.position.y=home(tray).y-2.12*step(.04,.2);
+    parts.back.rotation.y=Math.PI-.2*aside;
     parts.liner.visible=parts.panelTail.visible=open>.002;
-    parts.panelTail.pose(step(.49,.93));
+    parts.panelTail.pose(step(.2,.34),step(.6,.94));
     poseSpeaker(lift);
   };
   return { phone, parts, display, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat, points: { ...points, volume: [parts.keys, W / 2 + .1, 3.4, 0], finger: [parts.keys, W / 2 + .1, .94, 0], panel: [front, W / 2 - .5, 6.2, .2], main: [cam, ...axis('main'), .17], wide: [cam, ...axis('wide'), .17], macro: [cam, ...axis('macro'), .17], mic: [cam, ...axis('mic'), .17] } };
