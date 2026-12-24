@@ -25,7 +25,7 @@ export async function start(root, base) {
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), env = studio(renderer), loader = new TextureLoader(), art = {};
   await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await again(loader)(new URL(`img/${n}.webp`, base).href); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
-  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, volumeFlat } = buildPhone(env, art);
+  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, makeOption, volumeFlat } = buildPhone(env, art);
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;
   scene.add(phone);
@@ -41,14 +41,23 @@ export async function start(root, base) {
   const spread = open => {
     const s = (a, b) => smooth(open, a, b), put = (n, k) => { const [x, y, z] = layout.layers[n]; parts[n].position.set(k * x, k * y, k * z); };
     put('front', s(0, .9)); put('frame', s(.08, .92)); put('inside', s(.2, 1)); put('cover', s(.12, 1)); put('back', s(0, .8));
+    // Allow for the mated socket and flex below the cover at half depth.
+    parts.cover.position.z -= .14*(1-s(.23,1));
     parts.keys.position.x = s(.45, 1) * 1.15; parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5; parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.rotation.y = -1.55 + 1.25 * s(.1, .9); phone.updateMatrixWorld(true);
+    parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = .5 + .5 * s(.3, 1); poseSpeaker(s(.23, 1)); parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.pose(s(.1, .9)); phone.updateMatrixWorld(true);
   };
   const show = test => { const flat = test('volumeFlat') === 'flat'; volumeFlat.visible = flat; for (const [m, p] of meshes) m.visible = p === 'volumeFlat' ? flat : flat ? false : !!test(p); };
 
+  // In the isolated cable preview, lay the black lead beside the white
+  // one. Restore their mounted positions before any other view.
+  const darkLead=parts.inside.children.filter(m=>m.userData.part==='coaxBlack').map(m=>[m,m.position.x]);
   // ---- the outline around what is selected, and the measuring lines
   const line = new LineBasicMaterial({ color: 0xff6b73, depthTest: false, transparent: true }), rule = new LineBasicMaterial({ color: 0xaeb9ca, transparent: true, opacity: .8 });
-  const marks = new Group(); parts.inside.add(marks);
+  const marks = new Group();
+  let option=null;
+  const parentFor = p => p?.board === 'main' || p?.board === 'usb' ? parts.inside : parts.seat;
+  const boardLocation = p => (p.side>0?'Camera':'Screen')+' side of the '+
+    ({main:'motherboard',antenna:'lower antenna board',option:'optional antenna board (unpopulated)'})[p.board];
   const solo = new Group(); scene.add(solo);
   const lines = (points, material) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(points.flat(), 3)); const l = new LineSegments(g, material); l.renderOrder = 50; return l; };
   const outline = p => {
@@ -64,10 +73,13 @@ export async function start(root, base) {
   let flight = null;
   const area = { center: new Vector3(), r: 40 };   // how far the view may be moved from what is shown
   const fly = (target, direction, distance, ms = 900) => {
-    const from = camera.position.clone().sub(controls.target), a = from.clone().normalize(), b = direction.clone().normalize();
-    flight = { t: 0, ms: calm.matches ? 1 : ms, target0: controls.target.clone(), target: target.clone(), a, b, r0: from.length(), r1: distance, turn: a.angleTo(b), axis: a.clone().cross(b) };
-    if (flight.axis.length() < 1e-4) flight.axis.set(0, 1, 0); flight.axis.normalize();
-    if (Math.abs(flight.axis.y) < .5 && flight.turn > 2) flight.axis.set(0, 1, 0);
+    // Shortest orbit about world up. Opposite board faces must never fly over
+    // a pole or snap to the requested direction on the final frame.
+    const a=new Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+    const b=new Spherical().setFromVector3(direction);
+    const yaw=Math.atan2(Math.sin(b.theta-a.theta),Math.cos(b.theta-a.theta));
+    flight={t:0,ms:calm.matches?1:ms,target0:controls.target.clone(),target:target.clone(),
+      a, yaw, pitch:b.phi-a.phi, r0:a.radius, r1:distance};
     area.center.copy(target); controls.enabled = false; wake();
   };
   const fit = (box, direction, fill = .8) => {
@@ -83,38 +95,76 @@ export async function start(root, base) {
   const DARK = new Set(['maincable', 'displaycable', 'volumecable', 'coax', 'speaker', 'graphite']);   // black on black needs more light
   function draw() {
     const { view, id, ref } = state, entry = id && data.entries[id], refs = ref ? [ref] : entry?.refs ?? [];
-    clear(); phone.visible = true; parts.cam.inner.visible = view === 'alone' && id === 'cameraglass'; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
+    for(const [m,x] of darkLead) m.position.x=x+(view==='alone' && id==='coax'?1.35:0);
+    const board=place(ref)?.board ?? ({antennaboard:'antenna',usbboard:'usb'})[id] ?? 'main';
+    const boardPart={main:'board',antenna:'antennaBoard',usb:'usbBoard'}[board];
+    clear(); if(option) option.visible=false; phone.visible = true; parts.cam.inner.visible = view === 'alone' && id === 'cameraglass'; glow.intensity = view === 'alone' && DARK.has(id) ? 2.6 : .35; root.dataset.view = view;
     if (view === 'phone') { spread(state.open); show(p => p !== 'volumeFlat'); fit(new Box3().setFromObject(phone), BACK, width < 700 ? .9 : 1.02); }
     else if (view === 'board') {
-      spread(1); show(p => p === 'board');
-      const at = refs.map(place).filter(p => p && p.side === state.side); for (const p of at) { marks.add(outline(p)); if (at.length > 1) marks.add(tint(p)); }
-      if (at.length) {
-        const x0 = Math.min(...at.map(p => p.x - p.w / 2)), x1 = Math.max(...at.map(p => p.x + p.w / 2)), y0 = Math.min(...at.map(p => p.y - p.h / 2)), y1 = Math.max(...at.map(p => p.y + p.h / 2)), n = state.side > 0 ? -1 : 1;
-        const span = Math.max((y1 - y0), (x1 - x0) / camera.aspect); if (at.length > 1 && span > 1.7) lookAtBoard(); else { const d = clamp(span * 2.6, .55, 10.5) / 2 / Math.tan(camera.fov * Math.PI / 360);
-        fly(parts.inside.localToWorld(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, 0)), new Vector3(-.12 * n, -.3, n), d); }
-      } else lookAtBoard();
-    } else if (entry?.parts) { spread(entry.parts.includes('powerKey') ? 0 : 1); if (id === 'powercable') { parts.inside.scale.z = 1; phone.updateMatrixWorld(true); } if (entry.parts.includes('coaxBlack')) { poseSpeaker(0); phone.updateMatrixWorld(true); } const flat = id === 'volumecable'; show(p => flat && p === 'volumeFlat' ? 'flat' : entry.parts.includes(p)); const box = new Box3(); for (const [m, p] of meshes) if (flat ? p === 'volumeFlat' : entry.parts.includes(p)) box.expandByObject(m); const face = ['screen'].includes(id) ? new Vector3(.45, .15, 1) : id === 'back' ? new Vector3(.5, .15, -1) : BACK; fit(box, face, width < 700 ? .66 : .78); }
-    else if (ref && !component(ref) && !place(ref)) { spread(1); show(p => p === 'antennaBoard'); const box = new Box3(); for (const [m, p] of meshes) if (p === 'antennaBoard') box.expandByObject(m); fit(box, /^J760[123]$/.test(ref) ? new Vector3(.4, .1, 1) : BACK, width < 700 ? .66 : .78); }
+      spread(1);
+      const parent=parentFor({board});
+      parent.add(marks);
+      show(p => !!boardPart && p===boardPart);
+      if(board==='option'){
+        if(!option){ option=makeOption(); parts.seat.add(option); }
+        option.visible=true;
+      }
+      const at=refs.map(place).filter(p=>p?.board===board && p.side===state.side);
+      for(const p of at){ marks.add(outline(p)); if(at.length>1) marks.add(tint(p)); }
+      const n=state.side>0?-1:1;
+      if(at.length){
+        const x0=Math.min(...at.map(p=>p.x-p.w/2)), x1=Math.max(...at.map(p=>p.x+p.w/2));
+        const y0=Math.min(...at.map(p=>p.y-p.h/2)), y1=Math.max(...at.map(p=>p.y+p.h/2));
+        const span=Math.max(y1-y0,(x1-x0)/camera.aspect);
+        if(at.length>1 && span>1.7) lookAtBoard();
+        else {
+          const d=Math.max(.59,span*(span>2?1.4:2.6))/2/Math.tan(camera.fov*Math.PI/360);
+          fly(parent.localToWorld(new Vector3((x0+x1)/2,(y0+y1)/2,0)),new Vector3(-.12*n,-.3,n),d);
+        }
+      } else if(board==='main') lookAtBoard();
+      else {
+        const box=new Box3();
+        if(board==='option') box.setFromObject(option);
+        else for(const [m,p] of meshes) if(p===boardPart) box.expandByObject(m);
+        fit(box,new Vector3(0,.02,n));
+      }
+    } else if (entry?.parts) {
+      const flat=id==='volumecable', assembled=id==='powercable'||id==='coax';
+      spread(assembled?0:1);
+      if(assembled){ parts.inside.scale.z=1; phone.updateMatrixWorld(true); }
+      const visible=p=>flat?p==='volumeFlat':entry.parts.includes(p) && !(id==='speaker' && p==='coaxBlack');
+      show(p=>flat && p==='volumeFlat'?'flat':visible(p));
+      const box=new Box3();
+      for(const [m,p] of meshes) if(visible(p)) box.expandByObject(m);
+      const face=id==='coax'?new Vector3(.12,.06,-1):id==='screen'?new Vector3(.45,.15,1):id==='back'?new Vector3(.5,.15,-1):
+        boardPart && entry.parts.includes(boardPart)?new Vector3(.14,.12,-1):BACK;
+      fit(box,face,width<700 ? .66 : .78);
+    }
     else if (refs.length) {
-      phone.visible = false; const one = component(refs[0]), p = place(refs[0]) ?? data.sizes[refs[0]]; if (one) {
-        const k = 3 / Math.max(p.w, p.h); one.scale.setScalar(k); solo.add(one); const w = p.w * k / 2, h = p.h * k / 2, g = .32, e = .12;
+      const target=refs.find(r=>place(r)?.side===state.side)??refs[0];
+      const one=component(target), p=place(target);
+      if(one){
+        phone.visible=false;
+        const n=p.side>0?-1:1;
+        solo.rotation.y=n<0?Math.PI:0;
+        const k = 3 / Math.max(p.w, p.h); one.scale.setScalar(k); solo.add(one); const w = p.w * k / 2, h = p.h * k / 2, g = .47, e = .105;
         solo.add(lines([[-w, -h - g, 0], [w, -h - g, 0], [-w, -h - g - e, 0], [-w, -h - g + e, 0], [w, -h - g - e, 0], [w, -h - g + e, 0], [w + g, -h, 0], [w + g, h, 0], [w + g - e, -h, 0], [w + g + e, -h, 0], [w + g - e, h, 0], [w + g + e, h, 0]], rule));
-        anchors.push([new Vector3(0, -h - g, 0), `${(p.w * 10).toFixed(p.w < .1 ? 2 : 1)} mm`], [new Vector3(w + g, 0, 0), `${(p.h * 10).toFixed(p.h < .1 ? 2 : 1)} mm`]);
-        fit(new Box3(new Vector3(-w - .4, -h - .9, 0), new Vector3(w + .9, h + .3, .5)), new Vector3(.3, -.35, 1), .74);
+        anchors.push([new Vector3(0, -h - g, 0), `${(p.w * 10).toFixed(p.w < .1 ? 2 : 1)} mm`], [new Vector3(n*(w + g), 0, 0), `${(p.h * 10).toFixed(p.h < .1 ? 2 : 1)} mm`]);
+        fit(new Box3().setFromObject(solo), new Vector3(-n*.12, -.18, n), .72);
       }
     }
-    if (view === 'board') area.center.copy(parts.inside.localToWorld(boardAt.clone()));
+    if (view === 'board' && board==='main') area.center.copy(parts.inside.localToWorld(boardAt.clone()));
     area.r = view === 'phone' ? 14 : view === 'board' ? 6 : phone.visible ? 9 : 2.5;
-    for (const b of root.querySelectorAll('[data-view]')) { const [v, s] = b.dataset.view.split(':'); b.setAttribute('aria-pressed', v === view && (!s || +s === state.side)); if (s) { const n = refs.filter(r => place(r)?.side === +s).length, both = refs.length > 1 && n && n < refs.length; b.dataset.count = both ? n : ''; b.title = both ? `${n} of these parts are on this side` : ''; } }
-    const alone = $('[data-view=alone]'); alone.disabled = !id && (!ref || (place(ref) && !component(ref))); $('.open').hidden = view !== 'phone'; wake();
+    for (const b of root.querySelectorAll('[data-view]')) { const [v, s] = b.dataset.view.split(':'); b.setAttribute('aria-pressed', v === view && (!s || +s === state.side)); if (s) { const count=refs.filter(r=>place(r)?.board===board), n=count.filter(r=>place(r).side===+s).length, both=count.length>1 && n && n<count.length; b.dataset.count = both ? n : ''; b.title = both ? `${n} of these parts are on this side` : ''; } }
+    const alone = $('[data-view=alone]'); alone.disabled = !entry?.parts && (refs.length!==1 || !place(refs[0])?.standalone); $('.open').hidden = view !== 'phone'; wake();
   }
 
   // ---- choosing a part
   const smallCard = ref => {
-    const s = data.small[ref], [kind, value, tol, volt, pack, page, a, b, text] = s, p = place(ref), rows = [['Value', value && value + (tol ? `, ${tol}` : '')], ['Rated voltage', volt?.replace(/V$/, ' V')], ['Size', pack && `${data.packs[pack] ?? ''} mm (type ${pack})`], ['Where', p ? (p.side > 0 ? 'Camera side of the board' : 'Screen side of the board') : +ref.slice(-2) < 10 ? 'Lower antenna board' : 'Second antenna board, not fitted'], ['Circuit', data.circuits[page]]].filter(r => r[1]);
+    const s = data.small[ref], [kind, value, tol, volt, pack, page, a, b, text] = s, p = place(ref), rows = [['Value', value && value + (tol ? `, ${tol}` : '')], ['Rated voltage', volt?.replace(/V$/, ' V')], ['Size', pack && `${data.packs[pack] ?? ''} mm (type ${pack})`], ['Where', p && boardLocation(p)], ['Circuit', data.circuits[page]]].filter(r => r[1]);
     small.innerHTML = `<p class="kind">${KIND[kind]}</p><h2>${ref}</h2><p>${esc(text)}</p><figure class="symbol"><span>${esc(a || '')}</span><svg viewBox="0 0 160 60" aria-hidden="true">${SYMBOL[kind]}</svg><span>${esc(b || '')}</span></figure><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><h3>In the same circuit</h3><p class="refs">${Object.keys(data.small).filter(r => data.small[r][5] === page && r !== ref).slice(0, 24).map(r => `<a href="#${r}">${r}</a>`).join('')}</p>`;
   };
-  const otherCard = ref => { small.innerHTML = `<p class="kind">${data.other[ref][0]}</p><h2>${ref}</h2><p>${esc(data.other[ref][1])}</p><dl>${place(ref) ? `<div><dt>Where</dt><dd>${place(ref).side > 0 ? 'Camera' : 'Screen'} side of the board</dd></div>` : ''}${data.circuits[data.other[ref][2]] ? `<div><dt>Circuit</dt><dd>${esc(data.circuits[data.other[ref][2]])}</dd></div>` : ''}</dl>`; };
+  const otherCard = ref => { small.innerHTML = `<p class="kind">${data.other[ref][0]}</p><h2>${ref}</h2><p>${esc(data.other[ref][1])}</p><dl>${place(ref) ? `<div><dt>Where</dt><dd>${boardLocation(place(ref))}</dd></div>` : ''}${data.circuits[data.other[ref][2]] ? `<div><dt>Circuit</dt><dd>${esc(data.circuits[data.other[ref][2]])}</dd></div>` : ''}</dl>`; };
   function select(hash, view) {
     const key = decodeURIComponent(hash.replace(/^#/, '')), entry = data.entries[key], ref = !entry && (data.small[key] || data.other[key] || data.refs[key]) ? key : null;
     state.id = entry ? key : ref ? data.refs[ref] ?? null : null; state.ref = ref;
@@ -122,10 +172,23 @@ export async function start(root, base) {
     if (ref && !data.refs[ref]) { data.small[ref] ? smallCard(ref) : otherCard(ref); small.hidden = false; }
     else if (state.id) { const a = root.querySelector(`article[id="${state.id}"]`); a.hidden = false; for (const r of a.querySelectorAll('.refs a')) r.setAttribute('aria-current', r.hash === `#${ref}`); }
     else $('#welcome').hidden = false;
+    // A grouped card can span multiple boards. Show the selected position
+    // and its mechanical counterpart without reusing the previous preview.
+    about.querySelector('.mating')?.remove();
+    if(ref?.startsWith('J')){
+      const p=place(ref), article=state.id?root.querySelector('article[id="'+state.id+'"]'):small;
+      const links=Object.keys(data.sockets).filter(key=>data.sockets[key].includes(ref));
+      if(p.board==='main') links.push('board');
+      const note=document.createElement('div');
+      note.className='mating';
+      note.innerHTML='<h3>'+ref+' · '+boardLocation(p)+'</h3><p class="refs">'+
+        links.map(key=>'<a href="#'+key+'">'+esc(data.entries[key].title)+'</a>').join('')+'</p>';
+      article.querySelector('h2').after(note);
+    }
     about.scrollTop = 0;
     for (const a of root.querySelectorAll('.index a')) { const on = a.hash === `#${state.id ?? ref}`; if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }
     const first = place(ref ?? data.entries[state.id]?.refs?.[0] ?? '');
-    if (view) state.view = view; else if (!state.id && !ref) state.view = 'phone'; else if (first) { state.view = 'board'; state.side = first.side; } else state.view = 'alone';
+    if (view) state.view = view; else if (!state.id && !ref) state.view = 'phone'; else if (first) { state.view = 'board'; state.side = first.side; } else { state.view = 'alone'; state.side=1; }
     draw();
   }
   history.scrollRestoration = 'manual';
@@ -149,24 +212,32 @@ export async function start(root, base) {
   });
 
   // For the checks: where a part is on the screen.
-  root.spot = ref => { const p = place(ref); if (!p) return null; const q = parts.inside.localToWorld(new Vector3(p.x, p.y, p.side > 0 ? .1 : 0)).project(camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; };
+  root.spot = ref => { const p = place(ref); if (!p) return null; const q = parentFor(p).localToWorld(new Vector3(p.x, p.y, p.side > 0 ? .1 : 0)).project(camera); return [(q.x + 1) / 2, (1 - q.y) / 2]; };
   root.distance = () => camera.position.distanceTo(controls.target);
-  root.measure = () => { const b = new Box3(); for (const [m, p] of meshes) if (m.visible) b.expandByObject(m, true); return b.getSize(new Vector3()).toArray().map(v => (v * 10).toFixed(1)).join(' x ') + ' mm'; };
+  root.measure = () => { const b = new Box3();
+    if(option?.visible) b.setFromObject(option);
+    else if(!phone.visible) b.setFromObject(solo);
+    else for(const [m] of meshes) if(m.visible) b.expandByObject(m,true); return b.getSize(new Vector3()).toArray().map(v => (v * 10).toFixed(1)).join(' x ') + ' mm'; };
 
   // ---- pointing at things
   const ray = new Raycaster(), mouse = new Vector2(), down = new Vector2(), local = new Vector3(), fingers = new Set(); let tap = false;
   const under = e => {
     const only = state.view === 'alone'; if (only && !phone.visible) return null;
     const b = canvas.getBoundingClientRect(); mouse.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(mouse, camera);
-    const h = ray.intersectObjects(meshes.filter(([m]) => m.visible && m.material.blending === 1).map(([m]) => m), false)[0]; if (!h) return null;
+    const h = option?.visible ? ray.intersectObjects(option.children, false)[0] : ray.intersectObjects(meshes.filter(([m]) => m.visible && m.material.blending === 1).map(([m]) => m), false)[0]; if (!h) return null;
     const unit = height / 2 / Math.tan(camera.fov * Math.PI / 360) / camera.position.distanceTo(h.point), slack = state.view === 'phone' ? 0 : (e.pointerType === 'touch' ? 16 : 5) / unit;
+    if(option?.visible){
+      parts.seat.worldToLocal(local.copy(h.point));
+      return hit(local.x,local.y,local.z>.05?1:-1,slack,'option');
+    }
     const part = owner(h.object);
     if (part === 'board') { parts.inside.worldToLocal(local.copy(h.point)); const side = ray.ray.direction.dot(new Vector3(0, 0, 1).transformDirection(parts.inside.matrixWorld)) < 0 ? 1 : -1, ref = hit(local.x, local.y, side, slack); if (ref) {
       // On the whole phone a small part only counts once it is big enough to aim at.
       const p = place(ref), px = Math.min(p.w, p.h) * unit;
       if (state.view !== 'phone' || data.refs[ref] || px > 9) return ref;
     } }
-    if (part === 'antennaBoard') { parts.seat.worldToLocal(local.copy(h.point)); const ref = only ? hitAntenna(local.x, local.y, local.z > .05 ? 1 : -1, slack) : null; if (ref) return ref; }
+    if (part === 'antennaBoard') { parts.seat.worldToLocal(local.copy(h.point)); const side=ray.ray.direction.dot(new Vector3(0,0,1).transformDirection(parts.seat.matrixWorld))<0?1:-1;
+      const ref = only || state.view==='board' ? hitAntenna(local.x, local.y, side, slack) : null; if (ref) return ref; }
     return only ? null : data.parts[part];
   };
   const label = key => data.entries[key]?.title ?? (data.refs[key] ? `${data.entries[data.refs[key]].title} · ${key}` : data.small[key] ? `${KIND[data.small[key][0]]} ${key}${data.small[key][1] ? ' · ' + data.small[key][1] : ''}` : `${data.other[key]?.[0] ?? ''} ${key}`);
@@ -181,7 +252,7 @@ export async function start(root, base) {
   canvas.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); tap = false; });
   canvas.addEventListener('pointerup', e => { fingers.delete(e.pointerId); if (!tap || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return; const key = under(e); if (key) go('#' + key); });
   for (const b of root.querySelectorAll('[data-view]')) b.addEventListener('click', () => {
-    const [view, side] = b.dataset.view.split(':'); state.view = view; if (side) state.side = +side; draw();
+    const [view, side] = b.dataset.view.split(':'); if(state.view===view && (!side||state.side===+side)) return; state.view = view; if (side) state.side = +side; draw();
   });
   $('.open input').addEventListener('input', e => { state.open = +e.target.value; spread(state.open); wake(); });
   $('.zoom').addEventListener('click', e => { const k = e.target.closest('button')?.value; if (k === 'reset') draw(); else if (k) fly(controls.target, camera.position.clone().sub(controls.target), camera.position.distanceTo(controls.target) * +k, 250); });
@@ -208,12 +279,12 @@ export async function start(root, base) {
     // On a phone the buttons take two rows at the top, so everything sits a little lower.
     if (width < 700) camera.setViewOffset(width, height, 0, -Math.round(height * .07), width, height); else camera.clearViewOffset();
     camera.updateProjectionMatrix(); wake(); };
-  const v = new Vector3();
+  const v = new Vector3(), orbit=new Spherical();
   const tick = now => {
     const real = Math.min(250, now - before); before = now;   // keeps its pace on devices that draw slowly
     if (flight) {
       const f = flight; f.t = Math.min(1, f.t + real / f.ms); const k = f.t < .5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;
-      controls.target.lerpVectors(f.target0, f.target, k); v.copy(f.a).applyAxisAngle(f.axis, f.turn * k); if (f.t === 1) v.copy(f.b);
+      controls.target.lerpVectors(f.target0, f.target, k); v.setFromSpherical(orbit.set(1,f.a.phi+f.pitch*k,f.a.theta+f.yaw*k));
       camera.position.copy(controls.target).addScaledVector(v, f.r0 * (f.r1 / f.r0) ** k); camera.lookAt(controls.target); if (f.t === 1) { flight = null; controls.enabled = true; } dirty = 3;
     }
     controls.minDistance = state.view === 'phone' ? 8 : state.view === 'board' || state.id === 'board' ? .7 : 1.5; controls.maxDistance = 120; if (!flight) {

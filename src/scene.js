@@ -175,7 +175,7 @@ function buildPhone(env, art) {
 
   // inside: see parts.js. Both layers face the back of the phone.
   const inside = layer('inside'), cover = layer('cover'); const seat = parts.seat = new Group(); inside.rotation.y = cover.rotation.y = seat.rotation.y = Math.PI; seat.position.z = .1; frame.add(seat);
-  const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna, volumeFlat } = buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art });
+  const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat } = buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art });
   inside.scale.z = cover.scale.z = seat.scale.z = .5;
 
   // back, built facing +z and then turned around
@@ -203,7 +203,7 @@ function buildPhone(env, art) {
   // Printed mask behind the camera glass, scaled from user3/34 and user2/20.
   const lens = (name, R, core, bright = false) => {
     const g = new Group(); g.position.set(...axis(name),.151); cam.add(g);
-    const face = canvasTexture(name==='macro' ? 192 : 448, name==='macro' ? 192 : 448, (c,w) => {
+    const face = canvasTexture(name==='wide' ? 192 : 448, name==='wide' ? 192 : 448, (c,w) => {
       const m = w/2;
       const disc = (r,a,b) => {
         const shade = c.createLinearGradient(m-r*m*.6,m-r*m*.8,m+r*m*.6,m+r*m*.8);
@@ -224,21 +224,21 @@ function buildPhone(env, art) {
     return g;
   };
   parts.main = lens('main',.71,.29,true);
-  parts.macro = lens('macro',.27,.48);
-  parts.wide = lens('wide',.699,.26);
+  parts.wide = lens('wide',.27,.48);
+  parts.macro = lens('macro',.699,.26);
   // microphone behind a round mesh
   // The inner face: black print with clear openings, sized from a photo. Only worth drawing when the glass is shown alone.
   const inner = cam.inner = new Group(); inner.visible = false; cam.add(inner);
   { const clear = clearGlass(canvasTexture), rim = standard({ color: 0x15171b, roughness: .5, metalness: .4 });
     const pane = (shape, edge, x, y) => { const a = add(inner, new ShapeGeometry(edge, 40), rim, x, y, -.0265), g = new ShapeGeometry(shape, 40), b = add(inner, g, clear, x, y, -.028); { g.computeBoundingBox(); const q = g.boundingBox, w = q.max.x - q.min.x, h = q.max.y - q.min.y; fitted(g, w, h); } a.rotation.y = b.rotation.y = Math.PI; };
-    for (const [name, d] of [['main', .95], ['macro', .58], ['wide', .84], ['mic', .2]]) pane(rounded(d, d, d / 2), rounded(d + .1, d + .1, d / 2 + .05), ...axis(name));
+    for (const [name, d] of [['main', .95], ['wide', .58], ['macro', .84], ['mic', .2]]) pane(rounded(d, d, d / 2), rounded(d + .1, d + .1, d / 2 + .05), ...axis(name));
     pane(rounded(.24, .56, .12), rounded(.34, .66, .17), ...axis('flash')); }
   const mic = new Group(); mic.position.set(...axis('mic'), .151); cam.add(mic);
   add(mic, new CircleGeometry(.262, 64), gloss(canvasTexture(384, 384, (c, w) => { const m = w / 2; c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, w, w); const l = c.createLinearGradient(0, 0, w, w); l.addColorStop(0, '#34363a'); l.addColorStop(1, '#0a0b0c'); c.fillStyle = l; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(m, m, m * .94, 0, 7); c.fill(); c.strokeStyle = '#26282c'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, m * .6, 0, 7); c.stroke(); c.save(); c.beginPath(); c.arc(m, m, m * .52, 0, 7); c.clip(); c.fillStyle = '#85888d'; c.fillRect(0, 0, w, w); c.fillStyle = '#050506'; for (let i = 0; i < 24; i++) for (let j = 0; j < 27; j++) { c.beginPath(); c.arc(i * 17 + (j % 2) * 8.5, j * 15, 6.6, 0, 7); c.fill(); } c.restore(); }), .2), 0, 0, .002);
 
 
   parts.tray = tray;
-  return { phone, parts, display, poseSpeaker, component, place: place3, hit, hitAntenna, volumeFlat, points: { ...points, volume: [parts.keys, W / 2 + .1, 3.4, 0], finger: [parts.keys, W / 2 + .1, .94, 0], panel: [front, W / 2 - .5, 6.2, .2], main: [cam, ...at(289, 172), .17], macro: [cam, ...at(212, 324), .17], wide: [cam, ...at(286, 518), .17], mic: [cam, ...at(287, 361), .17] } };
+  return { phone, parts, display, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat, points: { ...points, volume: [parts.keys, W / 2 + .1, 3.4, 0], finger: [parts.keys, W / 2 + .1, .94, 0], panel: [front, W / 2 - .5, 6.2, .2], main: [cam, ...axis('main'), .17], wide: [cam, ...axis('wide'), .17], macro: [cam, ...axis('macro'), .17], mic: [cam, ...axis('mic'), .17] } };
 }
 
 // ---------- surroundings
@@ -333,7 +333,7 @@ export async function start(stage, chapters, base) {
     // On portrait screens leave the rolled-over loudspeaker clear of the battery label.
     points.battery[2] = narrow ? -1.65 : -4.7;
     for (const l of labels) if (l.dataset.point === 'motor') l.classList.toggle('low', narrow);
-    ratio = Math.min(devicePixelRatio, narrow ? 1.75 : 2) * quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
+    ratio = Math.min(devicePixelRatio, narrow ? 1.5 : 2) * quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.updateProjectionMatrix(); dust.material.uniforms.size.value = ratio * height / 900; still = false;
   };
   let quality = 1, still = false;
@@ -392,13 +392,15 @@ export async function start(stage, chapters, base) {
     // the layers fan out sideways, so none hides the next one
     const fan = narrow ? .84 : 1, put = (n, k) => { const [x, y, z] = layout.layers[n]; parts[n].position.set(k * x * fan, k * y, k * z); };
     put('front', s(0, .9)); put('frame', s(.08, .92)); put('inside', s(.2, 1)); put('cover', s(.12, 1)); put('back', s(0, .8));
+    // Allow for the mated socket and flex below the cover at half depth.
+    parts.cover.position.z -= .14*(1-s(.23,1));
     parts.inside.visible = parts.cover.visible = open > .002; renderer.shadowMap.needsUpdate = open > .002;
     key.target.position.copy(pivot.position); key.position.set(pivot.position.x - 15, pivot.position.y + 17, 24);
     parts.keys.position.x = s(.45, 1) * 1.15;
     parts.tray.position.y = home(parts.tray).y - s(.55, 1) * 2.5;
     // Keep the outer glass facing out. Dragging reveals the liner.
     parts.back.rotation.y = Math.PI - s(.15, 1) * .2;
-    parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.rotation.y = lerp(-1.55, -.3, s(.1, .9));
+    parts.liner.visible = parts.panelTail.visible = open > .002; parts.panelTail.pose(s(.1, .9));
     parts.inside.scale.z = parts.cover.scale.z = parts.seat.scale.z = lerp(.5, 1, s(.3, 1)); parts.seat.visible = open > .002;
     if (open > .002) poseSpeaker(s(.23, 1));
     work.intensity = open * 300;
