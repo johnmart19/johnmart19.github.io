@@ -2,7 +2,7 @@ import { antenna, antennaBack, antennaBoard, optionBoard, bottom as rearFace, bo
 import { tune } from './tune.js';
 // The inside of the POCO F3, drawn from measurements of teardown photos.
 // Positions are given in pixels of three straight-on photos and converted to units of 10 mm.
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, PlaneGeometry, TubeGeometry, Vector3, BoxGeometry, DoubleSide, NoBlending, BackSide, FrontSide, LatheGeometry, MeshStandardMaterial, Vector2, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Path, RepeatWrapping, Shape, TorusGeometry } from 'three';
 
 const board = (x, y) => [(x - 481) / 108.9, 8.185 - (y - 186) / 108.9];   // motherboard, upper half
@@ -58,7 +58,7 @@ function batchPart(layer, materials, moving, only) {
   const batches = new Map(materials.map(material => [material, []]));
   const collect = parent => {
     for (const child of parent.children) {
-      if (child === moving) continue;
+      if (child === moving || child.userData.whole) continue;
       if (child.isGroup) collect(child);
       if (child.isMesh && !child.isInstancedMesh && (!apart || partOf(child, layer) === only)) batches.get(child.material)?.push(child);
     }
@@ -536,9 +536,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   tag('selfie');
   // graphite sheet over the chips, running down across the battery
   const crease = canvasTexture(512, 512, c => { c.fillStyle = '#808080'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 120; i++) { const x = rnd() * 512, y = rnd() * 512, a = rnd() * 7, l = 60 + rnd() * 190; c.strokeStyle = rnd() > .5 ? '#9a9a9a30' : '#66666630'; c.lineWidth = 8 + rnd() * 34; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * .5 + 12, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } });
-  const sheet = physical({ color: 0x0e0f12, roughness: .3, metalness: .55, clearcoat: .7, clearcoatRoughness: .25, bumpMap: crease, bumpScale: .8, envMapIntensity: 1.25 });
-  const S = [220, 390, 780, 1010];
-  add(cover, wrap(solid([[470, 677], [690, 677], [690, 762], [704, 770], [704, 850], [668, 905], [668, 1000], [236, 1000], [232, 762], [470, 762]], board, .02, .004), board, S), sheet, 0, 0, -.035);
+  const sheet = physical({ color: 0x0b0c0e, roughness: .5, metalness: .1, clearcoat: .3, clearcoatRoughness: .4, bumpMap: crease, bumpScale: .8, envMapIntensity: .8 });
+  const S = [210, 390, 780, 1140];
+  add(cover, wrap(solid([[436, 729], [757, 729], [757, 800], [636, 948], [628, 1126], [228, 1126], [219, 723], [436, 723]], board, .02, .004), board, S), sheet, 0, 0, .03);
 
   tag('graphite');
   // ---- battery BM4Y
@@ -795,7 +795,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
 
   tag('motor');
   // ---- USB-C: a folded steel shell with its rubber seal, seen from both sides of the charging board
-  { const [a, b] = lower(497, 714), u = new Group(); u.position.set(a, b, .16); inside.add(tune('usb', u));
+  { const [a, b] = lower(497, 714), u = new Group(); u.position.set(a, b, .16); u.name='usbPort'; u.userData.whole=true; inside.add(tune('usb', u));
     const oval = (w, h, hole) => { const s = new Shape(), k = h / 2, x = w / 2 - k; s.absarc(x, 0, k, -Math.PI / 2, Math.PI / 2); s.absarc(-x, 0, k, Math.PI / 2, Math.PI * 1.5); if (hole) { const p = new Path(), q = hole / 2, z = w / 2 - k; p.absarc(z, 0, q, -Math.PI / 2, Math.PI / 2); p.absarc(-z, 0, q, Math.PI / 2, Math.PI * 1.5); s.holes.push(p); } return s; };
     const along = (shape, L) => new ExtrudeGeometry(shape, { depth: L, bevelEnabled: false, curveSegments: 16 }).rotateX(Math.PI / 2);
     add(u, along(oval(.92, .34, .26), .54), steel, 0, .3, 0); add(u, along(oval(1.02, .39, .34), .34), black, 0, -.237, 0); add(u, new BoxGeometry(.62, .5, .06), matte({ color: 0x0d0e10 }), 0, -.1, 0); for (let i = 0; i < 8; i++) add(u, new BoxGeometry(.03, .16, .066), gold, -.24 + i * .069, -.27, 0);
@@ -908,9 +908,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   // the spring that holds each card, the seal and the cap with the eject hole
   for (const [m, x, z] of [[rearSide, 363, .1155], [screenSide, 897, -.0235]]) { add(tray, solid([[x - 85, 580], [x - 26, 578], [x - 12, 566], [x + 12, 566], [x + 26, 578], [x + 85, 580], [x + 85, 592], [x - 85, 592]], m, .008, .002), steel, 0, 0, z); add(tray, solid([[x - 20, 540], [x + 20, 540], [x + 26, 556], [x - 26, 556]], m, .03, .004), black, 0, 0, z > 0 ? .062 : .008); }
   const seal = standard({ color: 0xb3262c, roughness: .5 }); add(tray, solid(box(140, 682, 598, 712), rearSide, .18, .03), seal, 0, 0, -.04); add(tray, new CylinderGeometry(.03, .03, .012, 18).rotateX(Math.PI / 2), seal, ...screenSide(790, 674), -.024);
-  const capMat = physical({ color: 0x15181d, roughness: .3, metalness: .7, clearcoat: .6 }); add(tray, slab(1.45, .136, .045, .24, .03, 5), capMat, ...rearSide(331, 777), .17);
-  add(tray, new CylinderGeometry(.034, .034, .012, 20), black, rearSide(85, 0)[0], rearSide(0, 797)[1] - .001, .05);
-  batchHardware(tray, [steel, black, seal, plastic2, steelBed]);
+  const capMat = standard({ color: 0x34353a, roughness: .36, metalness: 1, envMapIntensity: .9, studio: .8 }); const cap = new Group(); cap.name = 'simCap'; cap.position.z = .05; add(cap, solid(Array.from({ length: 34 }, (_, i) => { const e = i < 17 ? 1 : -1, w = (i % 17 / 16 - .5) * Math.PI; return [e * (.608 + .121 * Math.cos(w)), e * .118 * Math.sin(w)]; }), (x, y) => [x, y], .136, .004).rotateX(Math.PI / 2), capMat, rearSide(331, 0)[0], rearSide(0, 777)[1] + .068, 0);
+  add(cap, new CylinderGeometry(.04, .04, .012, 24), standard({ color: 0x020203, roughness: 1, metalness: 0 }), rearSide(85, 0)[0], rearSide(0, 777)[1] - .064, 0);
+  batchHardware(tray, [steel, black, seal, plastic2, steelBed]); tray.add(cap);
 
   tag('simTray');
   // ---- plastic cover with antennas and NFC coil
@@ -1027,9 +1027,9 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
   add(woofer, wrap(solid([[226, 312], [376, 312], [370, 316], [360, 440], [330, 470], [215, 468], [192, 440], [192, 350]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, 0, .26);
   // Keep the graphite tail attached to the top edge as the module lifts.
   const flap = new Group(), seam = speak(226, 314)[1]; flap.position.set(0, seam, .27); woofer.add(flap);
-  add(flap, wrap(solid([[242, 190], [404, 190], [404, 300], [376, 314], [226, 314]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, -seam, -.01);
-  screws(woofer,[[136,358,nickel],[428,350,nickel],[738,350,nickel],[148,490],
-    [342,502],[550,455,nickel],[738,498,nickel]],speak,.27,.115,.46);
+  add(flap, wrap(solid([[229, 190], [393, 190], [393, 314], [229, 314]], speak, .02, .004), speak, [190, 188, 408, 472]), sheet, 0, -seam, -.01);
+  screws(woofer,[[136,358],[428,350],[738,350],[148,490],
+    [342,502],[550,455,nickel],[738,498]],speak,.27,.115,.46);
   // Shallow roof over the SIM cage, USB shell, flex and motor. Only
   // the acoustic cavity and the spring pedestal extend down to the PCB.
   const underSpeaker = (points,material,z,depth) =>
@@ -1116,6 +1116,7 @@ export function buildInside(inside, cover, seat, { canvasTexture, physical, stan
 
   tag('speaker'); reader.userData.part = 'displayCable'; hinge.userData.part = 'speaker';
   batchHardware(inside, [steel,tin,gold,black,shell,barrel,lensGlass,copper], tray);
+  batchHardware(inside.getObjectByName('usbPort'), [steel,tin,gold,black]);   // on its own: hidden behind the mouth while the phone is closed
   batchHardware(reader,[steel,tin,gold,black,shell]);
   inside.add(reader);
   batchHardware(cover, [steel,tin,black,gold,copper,shell]);
@@ -1496,27 +1497,38 @@ export function buildLiner(back, { canvasTexture, standard, add, grain, window: 
 
 // Hollow perimeter. Each opening goes through the actual rail, so the
 // tray, button plungers and USB shell can sit inside it when assembled.
-export function buildRail(frame,W,H,metal,matte,add){
-  const r=1.05, t=.116, x=W/2-r, y=H/2-r, z0=-.31, z1=.27;
+export function buildRail(frame,W,H,metal,matte,add,irGlass=matte){
+  const r=1.05, t=.116, x=W/2-r, y=H/2-r, z0=-.31, z1=.27, over=.1, turn=Math.asin(over/r);
   const at=(a,b)=>[a,b], blocks=[];
   const slot=(a,b,w,h)=>Array.from({length:26},(_,i)=>{
     const s=i<13?1:-1, theta=(i%13/12-.5)*Math.PI;
     return [a+s*((w-h)/2+h*.5*Math.cos(theta)),b+s*h*.5*Math.sin(theta)];
   });
-  const vents=Array.from({length:6},(_,i)=>slot(1.17+i*.265,.015,.125,.125));
-  const bottom=[slot(-.055,-.08,1.044,.218),slot(-1.962,-.06,1.478,.146),...vents];
+  // Openings measured on a photo of both edges: x from the middle, seen from the front.
+  const holes=(xs,d=.145,z=.015)=>xs.map(a=>slot(a,z,d,d));
+  const bottom=[slot(-.03,.015,.93,.29),slot(-1.962,.015,1.478,.262),...holes([.82],.11,.035),...holes([1.67,1.94,2.21,2.47,2.74])];
+  const top=[...holes([-1.32,-1.05,-.78]),...holes([.7,.96]),...holes([1.22],.16)];   // speaker, microphone, infrared
   const buttons=[slot(3.4,.05,2.136,.244),slot(.94,.05,1.468,.246)];
   for(const s of [-1,1]){
     const edge=(l,holes)=>solid(box(-l,z0,l,z1),at,t,.006,holes).rotateX(Math.PI/2);
-    blocks.push(edge(x,s<0?bottom:[]).translate(0,s<0?-H/2+t:H/2,0));
+    blocks.push(edge(x+over,s<0?bottom:top).translate(0,s<0?-H/2+t:H/2,0));
     blocks.push(edge(y,s>0?buttons:[]).rotateZ(Math.PI/2).translate(s>0?W/2-t:-W/2,0,0));
     for(const v of [-1,1]){
-      const arc=R=>Array.from({length:17},(_,i)=>[s*(x+R*Math.cos(i*Math.PI/32)),v*(y+R*Math.sin(i*Math.PI/32))]);
-      blocks.push(solid([...arc(r),...arc(r-t).reverse()],at,z1-z0,.006).translate(0,0,z0));
+      const arc=R=>Array.from({length:33},(_,i)=>{ const a=i/32*(Math.PI/2-turn); return [s*(x+R*Math.cos(a)),v*(y+R*Math.sin(a))]; });
+      blocks.push(toCreasedNormals(solid([...arc(r),...arc(r-t).reverse()],at,z1-z0,.006).translate(0,0,z0),.5));
     }
   }
   add(frame,mergeGeometries(blocks),metal);
-  add(frame,new BoxGeometry(1.55,.012,.15),matte,1.836,-H/2+t+.006,.015);
+  for(const [w,a,e] of [[1.35,2.205,-1],[.16,.82,-1],[.78,-1.05,1],[.5,.83,1]]) add(frame,new BoxGeometry(w,.012,.19),matte,a,e*(H/2-t-.006),.02);
+  // The port seen from outside: a dark mouth with its tongue. The real connector behind it is squeezed flat while the phone is closed.
+  const mouth=new Group(); mouth.name='portMouth'; frame.add(mouth);
+  const dark=matte.clone(); dark.color.set(0x050608); dark.roughness=.9; dark.metalness=0;
+  const steel=matte.clone(); steel.color.set(0x15161a); steel.roughness=.62; steel.metalness=0;
+  const deep=(outer,d,holes)=>solid(outer,at,d,.002,holes).rotateX(Math.PI/2);
+  add(mouth,deep(slot(-.03,.015,.95,.31),.03),dark,0,-H/2+.37,0);   // in front of the charging board's edge
+  add(mouth,deep(slot(-.03,.015,.95,.31),.36,[slot(-.03,.015,.9,.262)]),steel,0,-H/2+.4,0);
+  add(mouth,new BoxGeometry(.66,.3,.066),steel,-.03,-H/2+.23,.015);
+  const lens=add(frame,new CylinderGeometry(.078,.078,.05,28),irGlass,1.22,H/2-.035,.015); lens.name='irWindow';
 }
 
 // The keys on the right side. They leave the frame sideways when the phone opens.

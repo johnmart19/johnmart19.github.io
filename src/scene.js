@@ -251,6 +251,9 @@ function buildPhone(env, art) {
     }
     parts.cover.position.z-=.165*(1-lift);
     parts.inside.scale.z=parts.cover.scale.z=parts.seat.scale.z=.5+.5*lift;
+    // The closed phone squeezes its inside to half. The tray's cap shows on the outside, so it keeps its height and sits in the middle of the edge.
+    const cap=parts.inside.getObjectByName('simCap'); cap.position.z=lerp(-.1,.05,lift); cap.scale.z=lerp(2.1,1,lift);
+    const shut=fore<.02; parts.frame.getObjectByName('portMouth').visible=shut; parts.inside.getObjectByName('usbPort').visible=!shut;
     parts.keys.position.x=step(.35,.95)*1.15;
     parts.tray.position.y=home(tray).y-2.12*step(.04,.2);
     parts.back.rotation.y=Math.PI-.2*aside;
