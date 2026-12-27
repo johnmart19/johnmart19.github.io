@@ -2,7 +2,7 @@ import {
   ACESFilmicToneMapping, AdditiveBlending, Path, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color,
   CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, MathUtils, Mesh,
   MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PCFShadowMap, PMREMGenerator,
-  PointLight, Points, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader,
+  PointLight, Points, RepeatWrapping, RingGeometry, Scene, ShaderMaterial, Shape, ShapeGeometry, SRGBColorSpace, Texture,
   Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,6 +12,44 @@ import { home, layout, tune, tuned } from './tune.js';
 // One unit is 10 mm. The POCO F3 is 76.4 x 163.7 x 7.8 mm.
 // One failed download on a weak connection should not cost the whole 3D view.
 export const again = loader => async url => { for (let i = 0; ; i++) try { return await loader.loadAsync(url); } catch (error) { if (i === 2) throw error; await new Promise(r => setTimeout(r, 500 * (i + 1))); } };
+// Long work is done in small steps, so the page keeps reacting to taps and scrolling in between.
+let since = performance.now();
+const rest = () => globalThis.scheduler?.yield?.() ?? new Promise(done => setTimeout(done));
+export const pause = async () => { if (performance.now() - since > 12) { await rest(); since = performance.now(); } };
+
+// The page may send work faster than the graphics can finish it, and then every question to the driver blocks.
+// These markers show, without blocking, how far the graphics are.
+export const pacer = renderer => {
+  const gl = renderer.getContext(), sent = [];
+  const clear = () => { while (sent.length && gl.getSyncParameter(sent[0].sync, gl.SYNC_STATUS) === gl.SIGNALED) { const { sync, at } = sent.shift(); gl.deleteSync(sync); pace.lag = performance.now() - at; pace.done++; } };
+  const pace = {
+    lag: 0, done: 0,
+    sent() { const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (sync) sent.push({ sync, at: performance.now() }); },
+    // Fast graphics may be two frames behind. Slow ones finish each frame first.
+    ready() { clear(); return !sent.length || (sent.length < 2 && performance.now() - sent[0].at < 50); },
+    // Waits for everything sent so far. Frames that are drawn meanwhile do not count.
+    async idle() { this.sent(); const last = sent.at(-1); while (clear(), sent.includes(last) && !gl.isContextLost()) await new Promise(done => setTimeout(done, 8)); since = performance.now(); },
+  };
+  return pace;
+};
+// Compile each kind of material once, a few at a time, and wait for the driver without blocking.
+const kinds = new WeakMap();
+export const compile = async (renderer, root, scene, camera, skip = []) => {
+  const known = kinds.get(renderer) ?? kinds.set(renderer, new Set()).get(renderer), list = [];
+  const walk = o => {
+    if (skip.includes(o)) return;
+    for (const m of [o.material].flat()) if (m) { const g = o.geometry?.attributes ?? {}, kind = [m.uuid, o.isInstancedMesh && 1, o.instanceColor && 1, o.receiveShadow && 1, g.color && 1, g.tangent && 1, g.uv1 && 1, o.isPoints && 1].join(); if (!known.has(kind)) { known.add(kind); list.push(o); break; } }
+    for (const c of o.children) walk(c);
+  };
+  walk(root);
+  for (const o of list) { const { children } = o; o.children = []; renderer.compile(o, camera, scene); o.children = children; await pause(); }
+  for (const p of renderer.info.programs) { while (!p.isReady()) await new Promise(done => setTimeout(done, 8)); p.getUniforms(); p.getAttributes(); await pause(); }
+};
+// Pictures are unpacked in the background. The graphics chip then takes them as they are.
+export const picture = async url => {
+  const bitmap = await again({ loadAsync: async u => { const f = await fetch(u); if (!f.ok) throw new Error(`${f.status} ${u}`); return createImageBitmap(await f.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } })(url);
+  const t = new Texture(bitmap); t.flipY = false; t.colorSpace = SRGBColorSpace; t.needsUpdate = true; return t;
+};
 const W = 7.64, H = 16.37;
 const CORAL = 0xff6b73;
 const clamp = MathUtils.clamp, lerp = MathUtils.lerp, smooth = MathUtils.smoothstep;
@@ -140,7 +178,7 @@ const screenMaterial = () => new ShaderMaterial({
 });
 
 // ---------- the phone
-function buildPhone(env, art) {
+async function buildPhone(env, art) {
   const phone = new Group(), parts = {};
   const make = (Type, { studio, ...o }) => { const m = new Type({ envMap: env, ...o }); if (studio) m.userData.studio = studio; return lit(m); };
   const physical = o => make(MeshPhysicalMaterial, o), standard = o => make(MeshStandardMaterial, o);
@@ -156,6 +194,7 @@ function buildPhone(env, art) {
   const matte = standard({ color: 0x0b0d12, roughness: .75, metalness: .1 });
   const layer = name => { const g = parts[name] = new Group(); phone.add(g); return g; };
 
+  await pause();
   // front: glass, display, earpiece
   const front = layer('front');
   add(front, slab(W - .06, H - .06, 1.0, .12, .05, 4), glassBlack, 0, 0, .39);
@@ -164,24 +203,28 @@ function buildPhone(env, art) {
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / sw + .5, p.getY(i) / sh + .5);
   const display = screenMaterial();
   add(front, sg, display, 0, -.02, .393);
+  await pause();
   // only the reflections of the cover glass
   add(front, new ShapeGeometry(rounded(W - .2, H - .2, .92), 20), physical({ color: 0, roughness: .06, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, studio: .16, blending: AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .07 }), 0, 0, .396);
   add(front, new CircleGeometry(.085, 24), physical({ color: 0x0a1220, roughness: .05, clearcoat: 1, iridescence: 1 }), 0, sh * .4775 - .02, .3965);
   add(front, slab(2.5, .05, .025, .01, 0), darkMetal, 0, H / 2 - .13, .397);
-  parts.panelTail = buildPanel(front, { canvasTexture, standard, physical, add });
+  await pause(); parts.panelTail = await buildPanel(front, { pause, canvasTexture, standard, physical, add });
 
+  await pause();
   // frame: rail, mid plate, buttons, port, speaker holes
   const frame = layer('frame');
   buildRail(frame,W,H,metal,matte,add);
-  parts.keys = buildKeys(frame, W, { canvasTexture, standard, physical, add, slab });
+  await pause(); parts.keys = buildKeys(frame, W, { canvasTexture, standard, physical, add, slab });
   for (const y of [H / 2 - 2.1, -H / 2 + 2.1]) for (const x of [-1, 1]) add(frame, new BoxGeometry(.02, .1, .4), matte, x * (W / 2 - .003), y, .05);
 
+  await pause();
   // inside: see parts.js. Both layers face the back of the phone.
   const inside = layer('inside'), cover = layer('cover'); const seat = parts.seat = new Group(); inside.rotation.y = cover.rotation.y = seat.rotation.y = Math.PI; seat.position.z = .1; frame.add(seat);
-  const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat } = buildInside(inside, cover, seat, { canvasTexture, physical, standard, add, slab, grain, brushed, art });
-  buildTray(frame, { canvasTexture, standard, physical, add, place: place3 });
+  const { points, tray, poseSpeaker, component, place: place3, hit, hitAntenna, makeOption, volumeFlat } = await buildInside(inside, cover, seat, { pause, canvasTexture, physical, standard, add, slab, grain, brushed, art });
+  await pause(); await buildTray(frame, { pause, canvasTexture, standard, physical, add, place: place3 });
   inside.scale.z = cover.scale.z = seat.scale.z = .5;
 
+  await pause();
   // back, built facing +z and then turned around
   const back = layer('back'); back.rotation.y = Math.PI;
   // The opening for the camera glass, measured in user2/18. The glass is let into it, down to the inner face.
@@ -189,6 +232,7 @@ function buildPhone(env, art) {
   add(back, slab(W - .05, H - .05, 1.02, .08, .063, 10, window, true), glassBack, 0, 0, .39);
   add(back, new PlaneGeometry(W, H), standard({ map: art.back, transparent: true, depthWrite: false, roughness: .3, metalness: .35, color: 0xffffff, emissive: 0x2a2d33, emissiveMap: art.back, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, .3925);
 
+  await pause();
   parts.liner = buildLiner(back, { canvasTexture, standard, add, grain, window });
   const cam = new Group(); cam.position.set(window.x, window.y, .385); back.add(cam); parts.cam = tune('cameraBlock', cam);
   const at = (x, y) => [(x - 274.5) / 120.4, (345 - y) / 120.4];
@@ -200,12 +244,14 @@ function buildPhone(env, art) {
   const plate = (w, h, r, depth, bevel, map, x, y, z, studio, edge) => { add(cam, fitted(slab(w, h, r, depth, bevel, 8), w, h), gloss(map, studio), x, y, z); const o = outline(w - bevel * .7, h - bevel * .7, r - bevel * .35, .026, edge); o.position.set(x, y, z + .0012); cam.add(o); };
   plate(2.77, 4.28, .93, .148, .03, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x6b6e74);
   plate(1.71, 4.04, .855, .1, .04, gradient('#2c2e32', '#070809'), ...at(231, 343.5), .15, .14, 0x6b6e74);
+  await pause();
   // 48MP AI TRIPLE CAMERA
   const strip = canvasTexture(128, 1024, (c, w, h) => { c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillStyle = '#eceef1'; c.save(); c.translate(-500, 0); c.scale(1.22, 1); c.font = '700 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('48MP', 0, 0); c.restore(); c.font = '400 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('AI TRIPLE CAMERA', -215, 0, 700); });
   add(cam, new PlaneGeometry(.262, 2.1), new MeshBasicMaterial({ map: strip, transparent: true }), ...at(388, 409), .077);
   // flash: a black slot with the diffuser in its upper part
   add(cam, new ShapeGeometry(rounded(.3, .88, .15), 24), new MeshBasicMaterial({ color: 0x020203 }), axis('flash')[0], axis('flash')[1] - .13, .0765);
   parts.flash = add(cam, fitted(new ShapeGeometry(rounded(.2, .53, .1), 24), .2, .53), new MeshBasicMaterial({ map: canvasTexture(96, 256, (c, w, h) => { c.fillStyle = '#e4dccb'; c.fillRect(0, 0, w, h); const g = c.createRadialGradient(w / 2, h * .52, 2, w / 2, h * .52, h * .36); g.addColorStop(0, '#ffc266'); g.addColorStop(.45, '#f0c98b'); g.addColorStop(1, '#e8e1d200'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.strokeStyle = '#a8987a66'; c.lineWidth = 2; for (let i = 1; i < 14; i++) { c.beginPath(); c.arc(w / 2, h * .52, i * 9, 0, 7); c.stroke(); } }) }), ...axis('flash'), .0772);
+  await pause();
   // Printed mask behind the camera glass, scaled from user3/34 and user2/20.
   const lens = (name, R, core, bright = false) => {
     const g = new Group(); g.position.set(...axis(name),.151); cam.add(g);
@@ -230,8 +276,10 @@ function buildPhone(env, art) {
     return g;
   };
   parts.main = lens('main',.71,.29,true);
+  await pause();
   parts.wide = lens('wide',.27,.48);
   parts.macro = lens('macro',.699,.26);
+  await pause();
   // microphone behind a round mesh
   const mic = new Group(); mic.position.set(...axis('mic'), .151); cam.add(mic);
   add(mic, new CircleGeometry(.262, 64), gloss(canvasTexture(384, 384, (c, w) => { const m = w / 2; c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, w, w); const l = c.createLinearGradient(0, 0, w, w); l.addColorStop(0, '#34363a'); l.addColorStop(1, '#0a0b0c'); c.fillStyle = l; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(m, m, m * .94, 0, 7); c.fill(); c.strokeStyle = '#26282c'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, m * .6, 0, 7); c.stroke(); c.save(); c.beginPath(); c.arc(m, m, m * .52, 0, 7); c.clip(); c.fillStyle = '#85888d'; c.fillRect(0, 0, w, w); c.fillStyle = '#050506'; for (let i = 0; i < 24; i++) for (let j = 0; j < 27; j++) { c.beginPath(); c.arc(i * 17 + (j % 2) * 8.5, j * 15, 6.6, 0, 7); c.fill(); } c.restore(); }), .2), 0, 0, .002);
@@ -310,23 +358,28 @@ const place = () => { for (const mode in POSES) POSES[mode].forEach((p, i) => { 
 place();
 
 // Send the pictures to the graphics chip a few at a time, so no single frame has to wait for all of them.
-export const feed = async (renderer, root, portion = 1.6e6) => {
+export const feed = async (renderer, root, pace) => {
   const seen = new Set(); let sent = 0;
   root.traverse(o => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && v.image && !v.isRenderTargetTexture && v.mapping !== 306) seen.add(v); });
   for (const t of seen) {
     renderer.initTexture(t); sent += (t.image.width ?? 0) * (t.image.height ?? 0);
-    if (sent > portion) { sent = 0; await new Promise(done => { const late = setTimeout(done, 120); requestAnimationFrame(() => { clearTimeout(late); done(); }); }); }
+    if (sent > 1.6e6) { sent = 0; await pace.idle(); } else await pause();
   }
+  await pace.idle();
 };
 export async function start(stage, chapters, base) {
   const canvas = stage.querySelector('canvas'), mode = stage.dataset.scene, poses = POSES[mode];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = false;   // asking for errors blocks the page after every shader
+  const pace = pacer(renderer);
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const scene = new Scene(), camera = new PerspectiveCamera(28, 1, 1, 140), env = studio(renderer);
-  const loader = new TextureLoader(), art = {};
-  await Promise.all(['battery', 'back'].map(async n => { const t = art[n] = await again(loader)(`${base}img/part-${n}.webp`); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
-  const { phone, parts, display, points, poseSpeaker } = buildPhone(env, art);
+  const scene = new Scene(), camera = new PerspectiveCamera(28, 1, 1, 140), art = {};
+  await rest(); since = performance.now();
+  const env = studio(renderer);
+  await pace.idle();
+  await Promise.all(['battery', 'back'].map(async n => { const t = art[n] = await picture(`${base}img/part-${n}.webp`); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
+  const { phone, parts, display, points, poseSpeaker } = await buildPhone(env, art);
   const pivot = new Group(); pivot.add(phone); scene.add(pivot);
   const twin = mode === 'main' ? new Group().add(phone.clone(true)) : null;
   if (twin) {
@@ -347,7 +400,7 @@ export async function start(stage, chapters, base) {
   glow.position.z = -14; scene.add(glow, dust, bars, warmth);
 
   const screens = {};
-  for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = await again(loader)(`${base}img/screen-${n}.webp`); screens[n].colorSpace = SRGBColorSpace; screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+  for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = await picture(`${base}img/screen-${n}.webp`); screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
 
   const labels = [...stage.querySelectorAll('[data-point]')];
   let width = 0, height = 0, narrow = false, ratio = 1;
@@ -359,7 +412,7 @@ export async function start(stage, chapters, base) {
     ratio = Math.min(devicePixelRatio, narrow ? 1.5 : 2) * quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.updateProjectionMatrix(); dust.material.uniforms.size.value = ratio * height / 900; still = false;
   };
-  let quality = 1, still = false;
+  let quality = 1, still = false, slow = false;   // slow: draw only when something changed
 
   // Where the page is, from 0 to the last chapter. Each pose rests before the next begins.
   let warm = null;
@@ -384,7 +437,7 @@ export async function start(stage, chapters, base) {
 
   let edit = null;
   const draw = (time, dt) => {
-    const quiet = calm.matches || (EDIT && edit?.still), target = progress(), ease = quiet ? 1 : 1 - Math.exp(-dt * 6.5);
+    const quiet = calm.matches || slow || (EDIT && edit?.still), target = progress(), ease = quiet ? 1 : 1 - Math.exp(-dt * 6.5);
     // Material 3 Expressive slow spatial spring: damping .8, stiffness 200
     if (quiet || !dt) { now.at = target; now.speed = 0; }
     else for (let n = 0; n < 4; n++) { const h = dt / 4; now.speed += (200 * (target - now.at) - 2 * .8 * Math.sqrt(200) * now.speed) * h; now.at += now.speed * h; }
@@ -457,7 +510,7 @@ export async function start(stage, chapters, base) {
   };
 
   // run only while the stage is on screen
-  let running = false, frame = 0, last = 0, clock = 0, slow = 0, seen = true;
+  let running = false, frame = 0, last = 0, clock = 0, late = 0, heavy = 0, seen = true, drawn = '', moved = 0, low = 1, sharp = false;
   // A separate render target uses different tone mapping and output shaders.
   // Prime the canvas variants at a tiny viewport before drawing the real frame.
   let nextPose = null;
@@ -476,13 +529,26 @@ export async function start(stage, chapters, base) {
     use('from', now.from); use('to', now.to);
   };
   const tick = ms => {
-    frame = 0; const raw = (ms - last) / 1000, dt = clamp(raw, 0, .05); last = ms; clock += dt;
-    if (nextPose !== null) prime();
-    draw(clock, dt || .016);
+    frame = 0; if (running && seen && !document.hidden) frame = requestAnimationFrame(tick);
+    const count = pace.done;
+    if (!pace.ready()) return;
+    if (pace.done !== count) {
+      heavy = pace.lag > 90 ? heavy + 1 : 0;
+      if (heavy > 1 && (!slow || (!sharp && pace.lag > 250 && quality > .35))) { heavy = 0; slow = true; quality = quality > .5 ? .5 : .35; low = quality; resize(); }
+    }
+    const state = slow && [progress().toFixed(3), mouse.x.toFixed(2), mouse.y.toFixed(2), drag.x.toFixed(3), width, height, now.mixing].join();
+    if (slow && state === drawn && nextPose === null) {
+      last = ms; if (sharp || ms - moved < 400) return;
+      sharp = true; quality = 1; resize(); draw(clock, 0); pace.sent(); return;   // at rest: one sharp picture
+    }
+    if (sharp) { sharp = false; quality = low; resize(); }
+    moved = ms;
+    const raw = (ms - last) / 1000, dt = clamp(raw, 0, .05); last = ms; clock += dt;
+    if (nextPose !== null) { prime(); if (slow) { pace.sent(); return; } }
+    draw(clock, dt || .016); pace.sent(); drawn = state;
     // lower the resolution on slow graphics instead of dropping frames
-    if (raw < .2 && raw > .019) slow++; else if (slow > 0) slow -= .5;
-    if (slow > 40 && quality > .5) { quality -= .2; slow = 0; resize(); }
-    if (running && seen && !document.hidden) frame = requestAnimationFrame(tick);
+    if (raw < .2 && raw > .019) late++; else if (late > 0) late -= .5;
+    if (!slow && late > 40 && quality > .5) { quality -= .2; late = 0; resize(); }
   };
   const run = () => { if (running && !frame && seen && !document.hidden) { last = performance.now(); frame = requestAnimationFrame(tick); } };
   new IntersectionObserver(e => { seen = e[0].isIntersecting; run(); }, { rootMargin: '80px' }).observe(stage);
@@ -492,15 +558,16 @@ export async function start(stage, chapters, base) {
   canvas.addEventListener('webglcontextrestored', () => { document.documentElement.classList.add('has3d', 'ready'); running = true; resize(); draw(clock, 0); run(); });
   resize();
   // Compile every material and upload every texture now, so nothing stalls while scrolling.
-  for (const x of [...Object.values(screens), ...Object.values(art)]) renderer.initTexture(x);
+  for (const x of [...Object.values(screens), ...Object.values(art)]) { renderer.initTexture(x); await pace.idle(); }
   // First only what the opening view needs, so the page is ready early. The rest compiles while you read.
   const opening = [parts.inside, parts.cover, parts.liner, bars, warmth];
-  if (mode === 'main' && progress() < .5) { for (const x of opening) x.visible = false; await renderer.compileAsync(scene, camera); }
-  else { for (const x of opening) x.visible = true; await renderer.compileAsync(scene, camera); }
-  running = true; draw(0, 0); document.documentElement.classList.add('ready'); run();
-  const shown = opening.map(x => x.visible); for (const x of opening) x.visible = true;
-  bars.material.opacity = 1; const rest = renderer.compileAsync(scene, camera); opening.forEach((x, n) => { x.visible = shown[n]; });
-  await rest; await feed(renderer, scene);
+  const closed = mode === 'main' && progress() < .5;
+  await compile(renderer, scene, scene, camera, closed ? opening : []);
+  if (closed) for (const x of opening) x.visible = false;
+  else await feed(renderer, scene, pace);
+  await pace.idle();
+  running = true; draw(0, 0); await pace.idle(); document.documentElement.classList.add('ready'); run();
+  await compile(renderer, scene, scene, camera); await feed(renderer, scene, pace);
   if (mode === 'main') nextPose = 1;
   if (EDIT && location.pathname === '/edit') edit = (await import('./edit.js')).open({ scene, camera, parts, points, layout, tuned, place, poses, mode, chapters, stage });
 }

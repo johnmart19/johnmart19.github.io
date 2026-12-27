@@ -1,8 +1,8 @@
 // The explorer on /inside/: the whole phone, both sides of the board, and every part on its own.
-import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, SRGBColorSpace, Scene, Spherical, TextureLoader, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
+import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Spherical, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
-import { again, buildPhone, feed, studio } from './scene.js';
+import { again, buildPhone, compile, feed, pacer, pause, picture, studio } from './scene.js';
 
 const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,15 +21,20 @@ export async function start(root, base) {
 
   keepApart();
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.debug.checkShaderErrors = false;
+  const pace = pacer(renderer);
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), env = studio(renderer), loader = new TextureLoader(), art = {};
-  await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await again(loader)(new URL(`img/${n}.webp`, base).href); t.colorSpace = SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
-  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, makeOption, volumeFlat } = buildPhone(env, art);
+  const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), art = {};
+  await new Promise(done => setTimeout(done));
+  const env = studio(renderer);
+  await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await picture(new URL(`img/${n}.webp`, base).href); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
+  const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, makeOption, volumeFlat } = (await pace.idle(), await buildPhone(env, art));
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;
   scene.add(phone);
   const glow = new AmbientLight(0xdfe6ff, .35), light = new DirectionalLight(0xffffff, 1.7), rim = new DirectionalLight(0xffe4e0, .9); scene.add(light, light.target, rim, glow);
   const owner = o => { for (; o; o = o.parent) if (o.userData.part) return o.userData.part; };
+  await pause();
   const meshes = []; phone.traverse(o => { if (o.isMesh) meshes.push([o, owner(o)]); });
 
   const controls = new OrbitControls(camera, canvas); controls.enableDamping = !calm.matches; controls.dampingFactor = .09; controls.zoomToCursor = true; controls.panSpeed = 1; controls.rotateSpeed = .75; controls.zoomSpeed = .8;
@@ -286,8 +291,8 @@ export async function start(root, base) {
   for (const d of root.querySelectorAll('.circuits details')) d.addEventListener('toggle', () => { const p = d.querySelector('p'); if (d.open && !p.childElementCount) { const on = new Set(d.dataset.pages.split(',').map(Number)); p.innerHTML = [...Object.keys(data.small).filter(r => on.has(data.small[r][5])), ...Object.keys(data.other).filter(r => on.has(data.other[r][2]))].map(r => `<a href="#${r}">${r}</a>`).join(''); } });
 
   // ---- drawing, only when something changed
-  let width = 0, height = 0, before = performance.now();
-  const resize = () => { width = stage.clientWidth; height = stage.clientHeight; if (!width || !height) return; renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.75 : 2)); renderer.setSize(width, height, false); camera.aspect = width / height;
+  let width = 0, height = 0, before = performance.now(), small3d = false, sharp = false, moved = 0;
+  const resize = () => { width = stage.clientWidth; height = stage.clientHeight; if (!width || !height) return; renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.75 : 2) * (small3d && !sharp ? .5 : 1)); renderer.setSize(width, height, false); camera.aspect = width / height;
     // On a phone the buttons take two rows at the top, so everything sits a little lower.
     if (width < 700) camera.setViewOffset(width, height, 0, -Math.round(height * .07), width, height); else camera.clearViewOffset();
     camera.updateProjectionMatrix(); wake(); };
@@ -303,15 +308,19 @@ export async function start(root, base) {
       controls.update(); v.copy(controls.target).sub(area.center); const over = v.length() - area.r;
       if (over > 0) { v.setLength(over); controls.target.sub(v); camera.position.sub(v); }
     }
-    if (dirty > 0 && !document.hidden) {
-      dirty--; const far = camera.position.distanceTo(controls.target); camera.near = Math.max(.02, far / 60); camera.far = far + 90; camera.updateProjectionMatrix();
+    const resting = small3d && !sharp && !dirty && now - moved > 400;
+    if ((dirty > 0 || resting) && !document.hidden && pace.ready()) {
+      // slow graphics: a lower resolution while it moves, and one sharp picture at rest
+      if (resting) { sharp = true; resize(); dirty = 0; }
+      else { if (sharp || (pace.lag > 90 && !small3d)) { sharp = false; small3d = true; resize(); } moved = now; dirty--; }
+      const far = camera.position.distanceTo(controls.target); camera.near = Math.max(.02, far / 60); camera.far = far + 90; camera.updateProjectionMatrix();
       light.target.position.copy(controls.target); light.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(30).add(controls.target).add(v.set(-9, 12, 0)); rim.position.copy(light.position).negate();
-      renderer.render(scene, camera);
+      renderer.render(scene, camera); pace.sent();
       anchors.forEach(([p, text], i) => { const s = sizes[i]; v.copy(p).project(camera); s.hidden = false; s.textContent = text; s.style.transform = `translate(${((v.x + 1) / 2 * width).toFixed(1)}px, ${((1 - v.y) / 2 * height).toFixed(1)}px) translate(-50%, -50%)`; });
     }
     requestAnimationFrame(tick);
   };
   new ResizeObserver(() => { resize(); }).observe(stage); resize();
   camera.position.set(-22, 8, -40); controls.target.set(-3, 0, 0);
-  await feed(renderer, scene); await renderer.compileAsync(scene, camera); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1200 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
+  await feed(renderer, scene, pace); await compile(renderer, scene, scene, camera); await pace.idle(); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1200 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
 }

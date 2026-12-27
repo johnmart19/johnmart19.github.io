@@ -17,20 +17,21 @@ for (const button of copyable) {
   });
 }
 
-// The 3D phone. Without WebGL 2 or this file, the page shows screenshots.
+// The 3D phone. It starts once the page itself is shown. Without WebGL 2 or this file, the page shows screenshots.
+const shown = new Promise(done => { const soon = () => (window.requestIdleCallback ?? setTimeout)(done, { timeout: 600 }); document.readyState === 'complete' ? soon() : addEventListener('load', soon, { once: true }); });
 const lab = document.querySelector('.lab');
 if (lab && document.documentElement.classList.contains('has3d')) {
   const base = new URL('.', document.currentScript?.src ?? location.href).href;
   const linked = lab.querySelector('.about article.first');
-  import(base + 'explore.js' + new URL(document.currentScript.src).search)
-    .then(({ start }) => start(lab, base))
+  const url = base + 'explore.js' + new URL(document.currentScript.src).search;
+  shown.then(() => import(url)).then(({ start }) => start(lab, base))
     .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); lab.querySelector('#welcome').hidden = false; for (const a of lab.querySelectorAll('.about article')) a.hidden = a.id === 'small'; linked?.scrollIntoView(); });
 }
 const stage = document.querySelector('.stage');
 if (stage && document.documentElement.classList.contains('has3d')) {
   const base = new URL('.', document.currentScript?.src ?? location.href).href;
-  import(base + 'scene.js' + new URL(document.currentScript.src).search)
-    .then(({ start }) => start(stage, [...document.querySelectorAll('.chapter')], base))
+  const url = base + 'scene.js' + new URL(document.currentScript.src).search;
+  shown.then(() => import(url)).then(({ start }) => start(stage, [...document.querySelectorAll('.chapter')], base))
     .catch(error => { console.error(error); document.documentElement.classList.remove('has3d', 'ready'); });
 }
 
