@@ -21,15 +21,18 @@ export const pause = async () => { if (performance.now() - since > 12) { await r
 // These markers show, without blocking, how far the graphics are.
 export const pacer = renderer => {
   const gl = renderer.getContext(), sent = [];
-  const clear = () => { while (sent.length && gl.getSyncParameter(sent[0].sync, gl.SYNC_STATUS) === gl.SIGNALED) { const { sync, at } = sent.shift(); gl.deleteSync(sync); pace.lag = performance.now() - at; pace.done++; } };
+  // `lag` is how long a frame took. Frames from before a break, such as a hidden tab, do not count.
+  const clear = () => { while (sent.length && gl.getSyncParameter(sent[0].sync, gl.SYNC_STATUS) === gl.SIGNALED) { const { sync, at } = sent.shift(); gl.deleteSync(sync); if (at) { pace.lag = performance.now() - at; pace.done++; } } };
   const pace = {
     lag: 0, done: 0,
     sent() { const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (sync) sent.push({ sync, at: performance.now() }); },
+    pause() { for (const s of sent) s.at = 0; },
     // Fast graphics may be two frames behind. Slow ones finish each frame first.
-    ready() { clear(); return !sent.length || (sent.length < 2 && performance.now() - sent[0].at < 50); },
+    ready() { clear(); return !sent.length || (sent.length < 2 && sent[0].at && performance.now() - sent[0].at < 50); },
     // Waits for everything sent so far. Frames that are drawn meanwhile do not count.
     async idle() { this.sent(); const last = sent.at(-1); while (clear(), sent.includes(last) && !gl.isContextLost()) await new Promise(done => setTimeout(done, 8)); since = performance.now(); },
   };
+  document.addEventListener('visibilitychange', () => pace.pause());
   return pace;
 };
 // Compile each kind of material once, a few at a time, and wait for the driver without blocking.
@@ -413,13 +416,13 @@ export async function start(stage, chapters, base) {
   for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = n === 'home' ? await homeScreen(base) : await picture(`${base}img/screen-${n}.webp`); screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
 
   const labels = [...stage.querySelectorAll('[data-point]')];
-  let width = 0, height = 0, narrow = false, ratio = 1;
+  let width = 0, height = 0, narrow = false, ratio = 1, finest = 1;
   const resize = () => {
     width = stage.clientWidth; height = stage.clientHeight; narrow = width < 860 && innerHeight > innerWidth * .8;
     // On portrait screens leave the rolled-over loudspeaker clear of the battery label.
     points.battery[2] = narrow ? -1.65 : -4.7;
     for (const l of labels) if (l.dataset.point === 'motor') l.classList.toggle('low', narrow);
-    ratio = Math.min(devicePixelRatio, narrow ? 1.5 : 2) * quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
+    ratio = Math.min(devicePixelRatio, narrow ? 1.5 : 2); finest = narrow ? 1 : 2 / ratio; ratio *= quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.updateProjectionMatrix(); dust.material.uniforms.size.value = ratio * height / 900; still = false;
   };
   let quality = 1, still = false, slow = false;   // slow: draw only when something changed
@@ -520,7 +523,7 @@ export async function start(stage, chapters, base) {
   };
 
   // run only while the stage is on screen
-  let running = false, frame = 0, last = 0, clock = 0, late = 0, heavy = 0, seen = true, drawn = '', moved = 0, low = 1, sharp = false;
+  let running = false, frame = 0, last = 0, clock = 0, late = 0, heavy = 0, easy = 0, tried = false, seen = true, drawn = '', moved = 0, low = 1, sharp = false;
   // A separate render target uses different tone mapping and output shaders.
   // Prime the canvas variants at a tiny viewport before drawing the real frame.
   let nextPose = null;
@@ -543,8 +546,13 @@ export async function start(stage, chapters, base) {
     const count = pace.done;
     if (!pace.ready()) return;
     if (pace.done !== count) {
-      heavy = pace.lag > 90 ? heavy + 1 : 0;
-      if (heavy > 1 && (!slow || (!sharp && pace.lag > 250 && quality > .35))) { heavy = 0; slow = true; quality = quality > .5 ? .5 : .35; low = quality; resize(); }
+      heavy = pace.lag > 90 ? heavy + 1 : 0; late = pace.lag > 40 ? late + 1 : Math.max(0, late - .5); easy = pace.lag < 20 ? easy + 1 : 0;
+      if (slow) {
+        if (sharp && pace.lag < 60) { slow = sharp = false; quality = 1; heavy = 0; resize(); }   // it was only busy for a moment
+        else if (heavy > 3 && !sharp && pace.lag > 250 && quality > .35) { heavy = 0; quality = low = .35; resize(); }
+      } else if (heavy > 3) { heavy = 0; slow = true; quality = low = .5; resize(); }
+      else if (late > 12 && quality > .75) { late = 0; quality = quality > 1 ? 1 : .75; tried = true; resize(); }
+      else if (easy > 40 && !tried) { tried = true; if (finest > 1) { quality = finest; resize(); } }   // time to spare: finer edges and labels
     }
     const state = slow && [progress().toFixed(3), mouse.x.toFixed(2), mouse.y.toFixed(2), drag.x.toFixed(3), width, height, now.mixing].join();
     if (slow && state === drawn && nextPose === null) {
@@ -556,11 +564,8 @@ export async function start(stage, chapters, base) {
     const raw = (ms - last) / 1000, dt = clamp(raw, 0, .05); last = ms; clock += dt;
     if (nextPose !== null) { prime(); if (slow) { pace.sent(); return; } }
     draw(clock, dt || .016); pace.sent(); drawn = state;
-    // lower the resolution on slow graphics instead of dropping frames
-    if (raw < .2 && raw > .019) late++; else if (late > 0) late -= .5;
-    if (!slow && late > 40 && quality > .5) { quality -= .2; late = 0; resize(); }
   };
-  const run = () => { if (running && !frame && seen && !document.hidden) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+  const run = () => { if (running && !frame && seen && !document.hidden) { pace.pause(); last = performance.now(); frame = requestAnimationFrame(tick); } };
   new IntersectionObserver(e => { seen = e[0].isIntersecting; run(); }, { rootMargin: '80px' }).observe(stage);
   document.addEventListener('visibilitychange', run);
   new ResizeObserver(() => { resize(); if (running) draw(clock, 0); }).observe(stage);

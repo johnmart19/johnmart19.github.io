@@ -291,8 +291,10 @@ export async function start(root, base) {
   for (const d of root.querySelectorAll('.circuits details')) d.addEventListener('toggle', () => { const p = d.querySelector('p'); if (d.open && !p.childElementCount) { const on = new Set(d.dataset.pages.split(',').map(Number)); p.innerHTML = [...Object.keys(data.small).filter(r => on.has(data.small[r][5])), ...Object.keys(data.other).filter(r => on.has(data.other[r][2]))].map(r => `<a href="#${r}">${r}</a>`).join(''); } });
 
   // ---- drawing, only when something changed
-  let width = 0, height = 0, before = performance.now(), small3d = false, sharp = false, moved = 0;
-  const resize = () => { width = stage.clientWidth; height = stage.clientHeight; if (!width || !height) return; renderer.setPixelRatio(Math.min(devicePixelRatio, width < 700 ? 1.75 : 2) * (small3d && !sharp ? .5 : 1)); renderer.setSize(width, height, false); camera.aspect = width / height;
+  let width = 0, height = 0, before = performance.now(), sharp = false, moved = 0, level = 0, heavy = 0;
+  const resize = () => { width = stage.clientWidth; height = stage.clientHeight; if (!width || !height) return; // Level 0 always draws at the finest resolution, 1 only at rest. Level 2 is for devices without real graphics hardware.
+    const usual = Math.min(devicePixelRatio, width < 700 ? 1.75 : 2), finest = Math.max(2, Math.min(devicePixelRatio, 2.5));
+    renderer.setPixelRatio(level === 2 ? usual * (sharp ? 1 : .5) : level === 0 || sharp ? finest : usual); renderer.setSize(width, height, false); camera.aspect = width / height;
     // On a phone the buttons take two rows at the top, so everything sits a little lower.
     if (width < 700) camera.setViewOffset(width, height, 0, -Math.round(height * .07), width, height); else camera.clearViewOffset();
     camera.updateProjectionMatrix(); wake(); };
@@ -308,11 +310,17 @@ export async function start(root, base) {
       controls.update(); v.copy(controls.target).sub(area.center); const over = v.length() - area.r;
       if (over > 0) { v.setLength(over); controls.target.sub(v); camera.position.sub(v); }
     }
-    const resting = small3d && !sharp && !dirty && now - moved > 400;
-    if ((dirty > 0 || resting) && !document.hidden && pace.ready()) {
-      // slow graphics: a lower resolution while it moves, and one sharp picture at rest
+    const count = pace.done, free = pace.ready();
+    if (pace.done !== count) {
+      if (sharp && level === 2 && pace.lag < 60) level = 1;   // it was only busy for a moment
+      heavy = !sharp && pace.lag > (level ? 90 : 40) ? heavy + 1 : 0;
+      if (heavy > 3 && level < 2) { heavy = 0; level++; resize(); }
+    }
+    const resting = level && !sharp && !dirty && now - moved > 300;
+    if ((dirty > 0 || resting) && !document.hidden && free) {
+      // slower graphics: a lower resolution while it moves, and one sharp picture at rest
       if (resting) { sharp = true; resize(); dirty = 0; }
-      else { if (sharp || (pace.lag > 90 && !small3d)) { sharp = false; small3d = true; resize(); } moved = now; dirty--; }
+      else { if (sharp) { sharp = false; resize(); } moved = now; dirty--; }
       const far = camera.position.distanceTo(controls.target); camera.near = Math.max(.02, far / 60); camera.far = far + 90; camera.updateProjectionMatrix();
       light.target.position.copy(controls.target); light.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(30).add(controls.target).add(v.set(-9, 12, 0)); rim.position.copy(light.position).negate();
       renderer.render(scene, camera); pace.sent();
