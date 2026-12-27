@@ -46,10 +46,20 @@ export const compile = async (renderer, root, scene, camera, skip = []) => {
   for (const p of renderer.info.programs) { while (!p.isReady()) await new Promise(done => setTimeout(done, 8)); p.getUniforms(); p.getAttributes(); await pause(); }
 };
 // Pictures are unpacked in the background. The graphics chip then takes them as they are.
-export const picture = async url => {
-  const bitmap = await again({ loadAsync: async u => { const f = await fetch(u); if (!f.ok) throw new Error(`${f.status} ${u}`); return createImageBitmap(await f.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } })(url);
-  const t = new Texture(bitmap); t.flipY = false; t.colorSpace = SRGBColorSpace; t.needsUpdate = true; return t;
+// `paint` may draw on the picture first.
+export const picture = async (url, paint) => {
+  let source = await again({ loadAsync: async u => { const f = await fetch(u); if (!f.ok) throw new Error(`${f.status} ${u}`); return f.blob(); } })(url);
+  if (paint) {
+    const plain = await createImageBitmap(source), c = document.createElement('canvas'); c.width = plain.width; c.height = plain.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(plain, 0, 0); plain.close(); paint(x); source = c;
+  }
+  const t = new Texture(await createImageBitmap(source, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+  t.flipY = false; t.colorSpace = SRGBColorSpace; t.needsUpdate = true; return t;
 };
+// The home screen always shows today's date. The picture has an empty place for it.
+const today = () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+export const homeScreen = base => picture(new URL('img/screen-home.webp', base).href, x => { x.fillStyle = '#fff'; x.font = '400 59px "Google Sans", Roboto, "Segoe UI", system-ui, sans-serif'; x.fillText(today(), 104, 284); });
+export const onNewDay = change => { let day = today(); setInterval(() => { if (today() !== day) { day = today(); change(); } }, 60000); };
 const W = 7.64, H = 16.37;
 const CORAL = 0xff6b73;
 const clamp = MathUtils.clamp, lerp = MathUtils.lerp, smooth = MathUtils.smoothstep;
@@ -400,7 +410,7 @@ export async function start(stage, chapters, base) {
   glow.position.z = -14; scene.add(glow, dust, bars, warmth);
 
   const screens = {};
-  for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = await picture(`${base}img/screen-${n}.webp`); screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
+  for (const n of mode === 'main' ? ['home', 'thermal', 'dolby'] : ['home']) { screens[n] = n === 'home' ? await homeScreen(base) : await picture(`${base}img/screen-${n}.webp`); screens[n].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
 
   const labels = [...stage.querySelectorAll('[data-point]')];
   let width = 0, height = 0, narrow = false, ratio = 1;
@@ -568,6 +578,10 @@ export async function start(stage, chapters, base) {
   await pace.idle();
   running = true; draw(0, 0); await pace.idle(); document.documentElement.classList.add('ready'); run();
   await compile(renderer, scene, scene, camera); await feed(renderer, scene, pace);
+  onNewDay(async () => {
+    const old = screens.home, t = await homeScreen(base); t.anisotropy = old.anisotropy; screens.home = t;
+    use('from', now.from); use('to', now.to); old.dispose(); drawn = '';
+  });
   if (mode === 'main') nextPose = 1;
   if (EDIT && location.pathname === '/edit') edit = (await import('./edit.js')).open({ scene, camera, parts, points, layout, tuned, place, poses, mode, chapters, stage });
 }

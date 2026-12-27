@@ -2,7 +2,7 @@
 import { AmbientLight, Box3, BufferGeometry, Color, DirectionalLight, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Spherical, Vector2, Vector3, WebGLRenderer, ACESFilmicToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { keepApart } from './parts.js';
-import { again, buildPhone, compile, feed, pacer, pause, picture, studio } from './scene.js';
+import { again, buildPhone, compile, feed, homeScreen, onNewDay, pacer, pause, picture, studio } from './scene.js';
 
 const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,7 +27,7 @@ export async function start(root, base) {
   const scene = new Scene(), camera = new PerspectiveCamera(28, 1, .05, 200), art = {};
   await new Promise(done => setTimeout(done));
   const env = studio(renderer);
-  await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = await picture(new URL(`img/${n}.webp`, base).href); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
+  await Promise.all(['part-battery', 'part-back', 'screen-home'].map(async n => { const t = art[n.replace('part-', '')] = n === 'screen-home' ? await homeScreen(base) : await picture(new URL(`img/${n}.webp`, base).href); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); }));
   const { phone, parts, display, poseSpeaker, component, place, hit, hitAntenna, makeOption, volumeFlat } = (await pace.idle(), await buildPhone(env, art));
   display.uniforms.from.value = display.uniforms.to.value = art['screen-home']; display.uniforms.mixing.value = 1;
   for (const n of ['front', 'frame', 'back', 'liner', 'cam', 'keys']) parts[n].userData.part = n;
@@ -323,4 +323,5 @@ export async function start(root, base) {
   new ResizeObserver(() => { resize(); }).observe(stage); resize();
   camera.position.set(-22, 8, -40); controls.target.set(-3, 0, 0);
   await feed(renderer, scene, pace); await compile(renderer, scene, scene, camera); await pace.idle(); select(location.hash); if (location.hash) scrollTo(0, innerWidth < 1200 ? root.offsetTop - 8 : 0); document.documentElement.classList.add('ready'); requestAnimationFrame(tick);
+  onNewDay(async () => { const old = art['screen-home'], t = await homeScreen(base); t.anisotropy = old.anisotropy; art['screen-home'] = display.uniforms.from.value = display.uniforms.to.value = t; old.dispose(); wake(); });
 }

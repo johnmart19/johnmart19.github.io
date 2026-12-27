@@ -10,7 +10,7 @@ The source of [johnmart19.github.io](https://johnmart19.github.io/), my site abo
 
 ## The 3D phone
 
-There is no 3D model file. The phone is drawn in JavaScript with [three.js](https://threejs.org/), and pictures are used only for the screens, the battery label and the printing on the back. Without WebGL 2 or JavaScript, the pages show screenshots and text instead.
+There is no 3D model file. The phone is drawn in JavaScript with [three.js](https://threejs.org/), and pictures are used only for the screens, the battery label and the printing on the back. The date on the home screen is written by the page, so it is always the current one. Without WebGL 2 or JavaScript, the pages show screenshots and text instead.
 
 ## Where things are
 
