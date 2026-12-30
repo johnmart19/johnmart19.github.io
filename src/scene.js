@@ -219,8 +219,19 @@ async function buildPhone(env, art) {
   await pause();
   // only the reflections of the cover glass
   add(front, new ShapeGeometry(rounded(W - .2, H - .2, .92), 20), physical({ color: 0, roughness: .06, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, studio: .16, blending: AdditiveBlending, transparent: true, depthWrite: false, envMapIntensity: .07 }), 0, 0, .396);
-  add(front, new CircleGeometry(.085, 24), physical({ color: 0x0a1220, roughness: .05, clearcoat: 1, iridescence: 1 }), 0, sh * .4775 - .02, .3965);
-  add(front, slab(2.5, .05, .025, .01, 0), darkMetal, 0, H / 2 - .13, .397);
+  // front camera: a fine ring, the dark lens and its two reflections
+  add(front, new CircleGeometry(.14, 48), new MeshBasicMaterial({ map: canvasTexture(160, 160, c => {
+    const disc = (r, color, x = 80, y = 80) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = color; c.fill(); };
+    disc(80, '#4b4e54'); disc(71, '#17181b'); disc(62, '#040506'); disc(44, '#0b1418'); disc(30, '#0c2a2e'); disc(16, '#040a0c');
+    for (const [x, y, r, color] of [[70, 70, 17, '#5fd8cf'], [92, 93, 14, '#2f8f86']]) { const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, color); g.addColorStop(1, color + '00'); disc(r, g, x, y); }
+  }) }), 0, sh * .4775 - .02, .3965);
+  // the polished edge around the cover glass
+  // it is flat here, so its own glow stands in for the light a curved edge would catch
+  for (const [out, inner, glow] of [[.17, .27, 0x282828], [.27, .38, 0x474645], [.38, .4, 0x161616]]) {
+    const rim = rounded(W - out, H - out, 1.02 - out / 2); rim.holes.push(rounded(W - inner, H - inner, 1.02 - inner / 2));
+    add(front, new ShapeGeometry(rim, 32), standard({ color: 0x4b4b4b, roughness: .3, metalness: 1, studio: .7, emissive: glow }), 0, 0, .3962);
+  }
+  add(front, slab(2.67, .045, .022, .01, 0), matte, 0, H / 2 - .13, .397);
   await pause(); parts.panelTail = await buildPanel(front, { pause, canvasTexture, standard, physical, add });
 
   await pause();
@@ -255,11 +266,11 @@ async function buildPhone(env, art) {
   const gloss = (map, studio) => physical({ map, roughness: 1, specularIntensity: 0, clearcoat: 1, clearcoatRoughness: .008, envMapIntensity: .7, studio });
   const outline = (w, h, r, t, color) => { const s = rounded(w, h, r); s.holes.push(rounded(w - t * 2, h - t * 2, r - t)); return new Mesh(new ShapeGeometry(s, 48), standard({ color, roughness: .3, metalness: 1, studio: .7 })); };
   const plate = (w, h, r, depth, bevel, map, x, y, z, studio, edge) => { add(cam, fitted(slab(w, h, r, depth, bevel, 8), w, h), gloss(map, studio), x, y, z); const o = outline(w - bevel * .7, h - bevel * .7, r - bevel * .35, .026, edge); o.position.set(x, y, z + .0012); cam.add(o); };
-  plate(2.77, 4.28, .93, .148, .03, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x6b6e74);
-  plate(1.71, 4.04, .855, .1, .04, gradient('#2c2e32', '#070809'), ...at(231, 343.5), .15, .14, 0x6b6e74);
+  plate(2.77, 4.28, .93, .148, .03, gradient('#33353a', '#0a0b0d'), 0, 0, .075, .3, 0x9fa2a8);
+  plate(1.71, 4.04, .855, .1, .04, gradient('#2c2e32', '#070809'), ...at(231, 343.5), .15, .14, 0x9fa2a8);
   await pause();
   // 48MP AI TRIPLE CAMERA
-  const strip = canvasTexture(128, 1024, (c, w, h) => { c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillStyle = '#eceef1'; c.save(); c.translate(-500, 0); c.scale(1.22, 1); c.font = '700 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('48MP', 0, 0); c.restore(); c.font = '400 66px "Segoe UI", Roboto, system-ui, sans-serif'; c.fillText('AI TRIPLE CAMERA', -215, 0, 700); });
+  const strip = canvasTexture(128, 1024, (c, w, h) => { c.translate(w / 2, h / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillStyle = '#eceef1'; const fit = (text, weight, x, width) => { c.font = `${weight} 78px "Segoe UI", Roboto, system-ui, sans-serif`; c.save(); c.translate(x, 0); c.scale(width / c.measureText(text).width, 1); c.fillText(text, 0, 0); c.restore(); }; fit('48MP', 600, -500, 261); fit('AI TRIPLE CAMERA', 400, -192, 678); });
   add(cam, new PlaneGeometry(.262, 2.1), new MeshBasicMaterial({ map: strip, transparent: true }), ...at(388, 409), .077);
   // flash: a black slot with the diffuser in its upper part
   add(cam, new ShapeGeometry(rounded(.3, .88, .15), 24), new MeshBasicMaterial({ color: 0x020203 }), axis('flash')[0], axis('flash')[1] - .13, .0765);
@@ -284,7 +295,7 @@ async function buildPhone(env, art) {
       paintGlass(c,m,m,core*m);
     });
     add(g,new CircleGeometry(R,80),gloss(face,.045),0,0,.002);
-    if (bright) add(g,new RingGeometry(R-.036,R,96),
+    if (bright) add(g,new RingGeometry(R-.026,R,96),
       standard({color:0xf2f3f5,roughness:.28,metalness:.9,envMapIntensity:1.4,emissive:0x9a9da2,emissiveIntensity:.52}),0,0,.004);
     return g;
   };
@@ -295,7 +306,7 @@ async function buildPhone(env, art) {
   await pause();
   // microphone behind a round mesh
   const mic = new Group(); mic.position.set(...axis('mic'), .151); cam.add(mic);
-  add(mic, new CircleGeometry(.262, 64), gloss(canvasTexture(384, 384, (c, w) => { const m = w / 2; c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, w, w); const l = c.createLinearGradient(0, 0, w, w); l.addColorStop(0, '#34363a'); l.addColorStop(1, '#0a0b0c'); c.fillStyle = l; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(m, m, m * .94, 0, 7); c.fill(); c.strokeStyle = '#26282c'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, m * .6, 0, 7); c.stroke(); c.save(); c.beginPath(); c.arc(m, m, m * .52, 0, 7); c.clip(); c.fillStyle = '#85888d'; c.fillRect(0, 0, w, w); c.fillStyle = '#050506'; for (let i = 0; i < 24; i++) for (let j = 0; j < 27; j++) { c.beginPath(); c.arc(i * 17 + (j % 2) * 8.5, j * 15, 6.6, 0, 7); c.fill(); } c.restore(); }), .2), 0, 0, .002);
+  add(mic, new CircleGeometry(.262, 64), gloss(canvasTexture(384, 384, (c, w) => { const m = w / 2; c.fillStyle = '#0b0c0e'; c.fillRect(0, 0, w, w); const l = c.createLinearGradient(0, 0, w, w); l.addColorStop(0, '#34363a'); l.addColorStop(1, '#0a0b0c'); c.fillStyle = l; c.beginPath(); c.arc(m, m, m, 0, 7); c.fill(); c.fillStyle = '#0c0d0f'; c.beginPath(); c.arc(m, m, m * .94, 0, 7); c.fill(); c.strokeStyle = '#26282c'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, m * .6, 0, 7); c.stroke(); c.save(); c.beginPath(); c.arc(m, m, m * .43, 0, 7); c.clip(); c.fillStyle = '#3b3d42'; c.fillRect(0, 0, w, w); c.fillStyle = '#050506'; for (let i = 0; i < 24; i++) for (let j = 0; j < 27; j++) { c.beginPath(); c.arc(i * 17 + (j % 2) * 8.5, j * 15, 6.6, 0, 7); c.fill(); } c.restore(); }), .2), 0, 0, .002);
 
 
   parts.tray = tray;
