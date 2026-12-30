@@ -1479,8 +1479,14 @@ export async function buildTray(frame, { pause, canvasTexture, standard, physica
 // MobileSentrix 107182200684, view 4 at half scale, cropped to 620 x 1250.
 // Work looking into the cover. Its local X is reversed relative to the board.
 // Clear glass: it writes an almost empty pixel, so the page behind the 3D view shows through, with a faint reflection.
+// The lens windows seen from inside: daylight falls through them.
 export const clearGlass = canvasTexture => {
-  const map = canvasTexture(128, 128, c => { c.clearRect(0, 0, 128, 128); c.fillStyle = 'rgba(190,205,225,.07)'; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(225,235,250,.2)'; c.beginPath(); c.moveTo(22, 128); c.lineTo(74, 0); c.lineTo(96, 0); c.lineTo(44, 128); c.fill(); });
+  const map = canvasTexture(256, 256, c => {
+    const light = c.createRadialGradient(108, 96, 8, 128, 128, 150);
+    light.addColorStop(0, 'rgba(226,238,246,.92)'); light.addColorStop(.55, 'rgba(158,180,196,.8)'); light.addColorStop(1, 'rgba(84,102,118,.78)');
+    c.clearRect(0, 0, 256, 256); c.fillStyle = light; c.fillRect(0, 0, 256, 256);
+    c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.moveTo(60, 256); c.lineTo(150, 0); c.lineTo(186, 0); c.lineTo(96, 256); c.fill();
+  });
   return new MeshBasicMaterial({ map, transparent: true, blending: NoBlending, premultipliedAlpha: true, toneMapped: false });
 };
 export function buildLiner(back, { canvasTexture, standard, add, grain, window: glass }) {
@@ -1506,7 +1512,6 @@ export function buildLiner(back, { canvasTexture, standard, add, grain, window: 
   const put = (shape, mat, z, depth, holes=[], bevel=.002) =>
     add(liner,solid(shape,xy,depth,bevel,holes),mat,0,0,z);
   const rubber = standard({color:0x151b20,roughness:.75,studio:.2});
-  const rib = standard({color:0x101418,roughness:.56,studio:.32});
   const seal = standard({color:0xb0c6cd,roughness:.52,metalness:.24});
   const paint = canvasTexture(620,1250,c => {
     c.fillStyle='#293335'; c.fillRect(0,0,620,1250);
@@ -1548,31 +1553,38 @@ export function buildLiner(back, { canvasTexture, standard, add, grain, window: 
   // three clear windows and their moulded locating clips.
   put(rect(312,36,554,390,75,22),seal,.01,.028,[opening],0);
   const carrier = new Group(); carrier.userData.part='cam'; liner.add(carrier);
+  const ring = (x,y,r) => arc(x,y,r,0,1.97,64);
+  // Satin dark grey plastic, its raised parts, soft pads round the lenses, and the metal edge of the glass.
+  const shell = standard({color:0x34363a,roughness:.5,studio:.4});
+  const ridge = standard({color:0x46494e,roughness:.46,studio:.45});
+  const pad = standard({color:0x1b1c1f,roughness:.9,studio:.15});
+  const edge = standard({color:0xb4b8be,roughness:.26,metalness:.9,studio:.8});
   const hold = (shape, mat, z, depth, holes=[], bevel=.002) =>
     add(carrier,solid(shape,xy,depth,bevel,holes),mat,0,0,z);
-  hold(frame(2.74,4.25,.915),rubber,.004,.061,[],0);
-  hold(rect(412,72,519,352,45),rib,.065,.014,[],0);
+  hold(frame(2.74,4.25,.915),shell,.004,.061,[],0);
+  hold(frame(2.74,4.25,.915),edge,.004,.074,[frame(2.66,4.17,.875)],0);
+  hold(rect(412,72,519,352,45),ridge,.065,.014,[],0);
   for (const [name,size,round] of [['main',42,false],['wide',30,true],['macro',30,false]]) {
     const [a,b] = optics[name], x=309-a*75, y=625-b*75;
-    const window = r => round ? cut(x,y,r) : rect(x-r,y-r,x+r,y+r,9);
+    const window = r => round ? ring(x,y,r) : rect(x-r,y-r,x+r,y+r,9);
     // a foam frame around a round, clear opening
     const r = size * (round ? .7 : name === 'main' ? .55 : .53);
-    hold(window(size),foam,.08,.018,[cut(x,y,r)],0);
+    hold(window(size),pad,.08,.018,[ring(x,y,r)],0);
     add(carrier,wrap(solid(arc(x,y,r+1,0,2,40),xy,.004,0),xy,[x-r,y-r,x+r,y+r]),clear,0,0,.086);
-    hold(window(size+5),rib,.078,.086,[window(size)],.003);
+    hold(window(size+5),ridge,.078,.086,[window(size)],.003);
     for (const sign of [-1,1]) for(const k of [-.57,.57]) {
       const h = size+4, d=k*size;
-      hold(box(x+d-4,y+sign*h-3,x+d+4,y+sign*h+3),rubber,.16,.045);
-      if (!round) hold(box(x+sign*h-3,y+d-4,x+sign*h+3,y+d+4),rubber,.16,.045);
+      hold(box(x+d-4,y+sign*h-3,x+d+4,y+sign*h+3),shell,.16,.045);
+      if (!round) hold(box(x+sign*h-3,y+d-4,x+sign*h+3,y+d+4),shell,.16,.045);
     }
   }
   const [mx,my]=optics.mic, u=309-mx*75, v=625-my*75;
-  hold(box(u-12,v-12,u+12,v+12),foam,.08,.038,[cut(u,v,6)],0);
+  hold(box(u-12,v-12,u+12,v+12),pad,.08,.038,[ring(u,v,6)],0);
   const [fx,fy]=optics.flash, x=309-fx*75, y=625-fy*75;
-  hold(rect(x-20,y-31,x+20,y+55,6),rib,.065,.04,[rect(x-12,y-24,x+12,y+46,10)],0);
+  hold(rect(x-20,y-31,x+20,y+55,6),ridge,.065,.04,[rect(x-12,y-24,x+12,y+46,10)],0);
   add(carrier,wrap(solid(rect(x-10,y-21,x+10,y+21,9),xy,.004,0),xy,[x-10,y-21,x+10,y+21]),clear,0,0,.086);
-  hold(cut(x,y+33,8),rubber,.067,.018,[],0);
-  batchHardware(liner,[rib,rubber,seal,foam]);
+  hold(ring(x,y+33,8),shell,.067,.018,[],0);
+  batchHardware(liner,[rubber,seal,foam,shell,ridge,pad,edge]);
   return liner;
 }
 
